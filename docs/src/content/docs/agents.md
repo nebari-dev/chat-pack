@@ -184,7 +184,7 @@ Two options, in increasing order of commitment:
 
 Nothing about the pack is tied to OpenRouter — it is just what the demo config uses. Any
 pydantic-ai model class works: swap `cls_or_fn` for
-`pydantic_ai.models.anthropic.AnthropicModel`, `pydantic_ai.models.openai.OpenAIModel`, or a
+`pydantic_ai.models.anthropic.AnthropicModel`, `pydantic_ai.models.openai.OpenAIChatModel`, or a
 self-hosted OpenAI-compatible endpoint, and pass that provider's key through the same `{{ VAR }}`
 placeholder mechanism. To point at models served on the same cluster, give the provider the
 in-cluster base URL.
