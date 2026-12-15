@@ -45,6 +45,17 @@ export function togglePinnedId(
 }
 
 /**
+ * Pin an id at a position in the list, such as where it was before.
+ */
+export function insertPinnedId(
+  pinnedIds: readonly string[],
+  id: string,
+  index: number,
+): readonly string[] {
+  return pinnedIds.includes(id) ? pinnedIds : pinnedIds.toSpliced(index, 0, id);
+}
+
+/**
  * Look up the agents for a list of ids, skipping any that no longer exist.
  */
 export function pickAgents(
@@ -55,7 +66,7 @@ export function pickAgents(
 }
 
 /**
- * A hook which returns the pinned agents and a function to toggle a pin.
+ * A hook which returns the pinned agents and functions to change them.
  */
 export function usePinnedAgents() {
   const agents = useAgents();
@@ -79,5 +90,14 @@ export function usePinnedAgents() {
     [agents, setStored],
   );
 
-  return { pinnedIds, pinnedAgents, togglePin };
+  const pinAt = useCallback(
+    (id: string, index: number) => {
+      setStored((prev) =>
+        insertPinnedId(resolvePinnedIds(prev, agents), id, index),
+      );
+    },
+    [agents, setStored],
+  );
+
+  return { pinnedIds, pinnedAgents, togglePin, pinAt };
 }

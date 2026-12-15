@@ -3,11 +3,13 @@
 |----------------------------------------------------------------------------*/
 import { Popover } from '@base-ui/react/popover';
 
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 
 import { ChevronDown } from 'lucide-react';
 
 import type { ReactNode, RefObject } from 'react';
+
+import { useState } from 'react';
 
 import { getAgentName } from '@/agents';
 
@@ -31,40 +33,29 @@ type AgentPickerProps = {
 
 /**
  * A React component that renders the agent picker for a new chat.
- *
- * The open state lives in the `browse` search param of the home route, so the
- * "Browse all agents" links can open the picker from anywhere in the app.
  */
 export function AgentPicker(props: AgentPickerProps): ReactNode {
   const { anchor } = props;
   const agents = useAgents();
   const { agentId } = useChatConfig();
-  const { browse } = useSearch({ strict: false });
+  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
   const agent = agents.find((a) => a.id === agentId);
   const name = agent ? getAgentName(agent) : agentId;
 
-  // Opening, closing, and picking replace the history entry, so Back leaves
-  // the page instead of stepping through picker states.
-  const handleOpenChange = (open: boolean) => {
-    navigate({
-      to: '/',
-      replace: true,
-      search: (prev) => ({ ...prev, browse: open || undefined }),
-    });
-  };
-
+  // Picking replaces the history entry, so Back leaves the page.
   const handleSelect = (id: string) => {
+    setOpen(false);
     navigate({
       to: '/',
       replace: true,
-      search: (prev) => ({ ...prev, agentId: id, browse: undefined }),
+      search: (prev) => ({ ...prev, agentId: id }),
     });
   };
 
   return (
-    <Popover.Root open={browse === true} onOpenChange={handleOpenChange}>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         render={
           <InputGroupButton

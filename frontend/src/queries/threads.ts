@@ -84,6 +84,40 @@ export const recentThreadsQuery = queryOptions({
 });
 
 /**
+ * How many threads to load per request when loading all of them.
+ */
+const ALL_THREADS_PAGE_SIZE = 200;
+
+/**
+ * A query for fetching every thread, newest first.
+ *
+ * The backend cannot search or filter threads, and can only sort by stored
+ * fields, so the history page and header search do that in the browser.
+ */
+export const allThreadsQuery = queryOptions({
+  queryKey: ['threads', 'all'],
+  queryFn: async () => {
+    const getPage = (pageNumber: number) =>
+      api.getThreadPage({
+        pageSize: ALL_THREADS_PAGE_SIZE,
+        pageNumber,
+        sortBy: 'createdAt',
+        sortOrder: 'descending',
+      });
+    const first = await getPage(1);
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(first.pageCount - 1, 0) }, (_, i) =>
+        getPage(i + 2),
+      ),
+    );
+    // A chat created between requests shifts the pages, which can repeat one.
+    const threads = [first, ...rest].flatMap((page) => page.items);
+    return [...new Map(threads.map((t) => [t.id, t])).values()];
+  },
+  staleTime: 1000 * 60 * 5, // 5min
+});
+
+/**
  * A mutation for deleting threads.
  */
 export const deleteThreadsMutation = mutationOptions({

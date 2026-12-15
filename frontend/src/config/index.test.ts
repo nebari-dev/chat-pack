@@ -1,9 +1,9 @@
 /*-----------------------------------------------------------------------------
 | Copyright (c) 2025-present, OpenTeams Inc.
 |----------------------------------------------------------------------------*/
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { sanitizeUrl, type ThemeTokens, toCssVars } from './index';
+import { sanitizeUrl, type ThemeTokens, toCssVars, toThemeCss } from './index';
 
 describe('sanitizeUrl', () => {
   it('preserves root-relative paths', () => {
@@ -64,9 +64,13 @@ describe('toCssVars', () => {
     );
   });
 
-  it('ignores unknown and legacy keys', () => {
+  it('ignores unknown and legacy keys with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const tokens = { bgBrandDefault: '#0066cc', ring: 'red' } as ThemeTokens;
     expect(toCssVars(tokens)).toBe('  --ring: red;');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toContain('"bgBrandDefault"');
+    warn.mockRestore();
   });
 
   it('drops empty and unsafe values', () => {
@@ -77,5 +81,25 @@ describe('toCssVars', () => {
         canvas: '}body{display:none',
       }),
     ).toBe('');
+  });
+});
+
+describe('toThemeCss', () => {
+  it('keeps light colors out of dark mode', () => {
+    expect(toThemeCss({ light: { primary: '#0066cc' } })).toBe(
+      ':root:not(.dark) {\n  --primary: #0066cc;\n}\n',
+    );
+  });
+
+  it('uses the light radius in both modes', () => {
+    expect(toThemeCss({ light: { radius: '1rem' } })).toBe(
+      ':root {\n  --radius: 1rem;\n}\n',
+    );
+  });
+
+  it('applies dark colors in dark mode only', () => {
+    expect(toThemeCss({ dark: { primary: '#4da6ff' } })).toBe(
+      ':root.dark {\n  --primary: #4da6ff;\n}\n',
+    );
   });
 });

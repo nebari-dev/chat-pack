@@ -76,11 +76,7 @@ export function Suggestions(props: SuggestionsProps): ReactNode {
   ));
 
   const link = (
-    <Link
-      to="/"
-      search={(prev) => ({ ...prev, browse: true })}
-      className={SECTION_LINK_CLASS}
-    >
+    <Link to="/agents" className={SECTION_LINK_CLASS}>
       Browse all agents ({agents.length})
     </Link>
   );

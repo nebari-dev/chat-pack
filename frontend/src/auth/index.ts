@@ -11,7 +11,7 @@ import type { KeycloakConfig } from '@/config';
 //   1) It prevents a monkey-patched fetch from intercepting the
 //      the auth token, unless it's patched before this module loads.
 //   2) It allows us to define our own `fetch` without name-clashing.
-const nativeFetch = window.fetch;
+const nativeFetch = globalThis.fetch;
 
 /**
  * An error thrown when a fetch request returns a non-ok response.

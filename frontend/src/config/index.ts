@@ -269,10 +269,18 @@ export function safeCssValue(value: string | undefined): string | undefined {
 }
 
 /**
- * Build a `--var: value;` block from theme token overrides, skipping unknown
- * keys and empty or unsafe values.
+ * Build a `--var: value;` block from theme token overrides, skipping empty or
+ * unsafe values, and unknown keys with a warning.
  */
 export function toCssVars(tokens: ThemeTokens): string {
+  for (const key of Object.keys(tokens)) {
+    if (!Object.hasOwn(THEME_TOKENS, key)) {
+      console.warn(
+        `Ignored the unknown branding theme token "${key}". It may have been ` +
+          'renamed. See the branding docs for the supported names.',
+      );
+    }
+  }
   return Object.entries(tokens)
     .filter(
       (entry): entry is [ThemeTokenKey, string] =>
@@ -285,10 +293,32 @@ export function toCssVars(tokens: ThemeTokens): string {
 }
 
 /**
+ * Build the stylesheet for the theme overrides.
+ *
+ * Light colors are kept out of dark mode, where they would mix with the
+ * built-in dark colors and could make text unreadable. The corner radius is
+ * the same in both modes unless the dark theme sets its own.
+ */
+export function toThemeCss(
+  theme: NonNullable<BrandingConfig['theme']>,
+): string {
+  const { radius, ...light } = theme.light ?? {};
+  const blocks = [
+    [':root', radius ? toCssVars({ radius }) : ''],
+    [':root:not(.dark)', toCssVars(light)],
+    [':root.dark', toCssVars(theme.dark ?? {})],
+  ];
+  return blocks
+    .filter(([, vars]) => vars)
+    .map(([selector, vars]) => `${selector} {\n${vars}\n}\n`)
+    .join('');
+}
+
+/**
  * Apply branding to the DOM.
  *
- * Sets the document title and favicon, and injects a `<style>` element with
- * `:root` (light) and `.dark` (dark) blocks overriding the Nebari theme tokens.
+ * Sets the document title and favicon, and injects a `<style>` element that
+ * overrides the Nebari theme tokens in light and dark mode.
  * Because the style is appended after `main.css`, the overrides win by cascade
  * order and respond to the existing `.dark` class toggle. Any field left unset
  * keeps its built-in default.
@@ -312,19 +342,7 @@ export function applyBranding(branding: BrandingConfig | undefined): void {
   }
 
   if (branding.theme) {
-    let css = '';
-    if (branding.theme.light) {
-      const vars = toCssVars(branding.theme.light);
-      if (vars) {
-        css += `:root {\n${vars}\n}\n`;
-      }
-    }
-    if (branding.theme.dark) {
-      const vars = toCssVars(branding.theme.dark);
-      if (vars) {
-        css += `.dark {\n${vars}\n}\n`;
-      }
-    }
+    const css = toThemeCss(branding.theme);
     if (css) {
       const style = document.createElement('style');
       style.textContent = css;

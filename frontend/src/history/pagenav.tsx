@@ -1,8 +1,6 @@
 /*-----------------------------------------------------------------------------
 | Copyright (c) 2025-present, OpenTeams Inc.
 |----------------------------------------------------------------------------*/
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
-
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import type { ReactNode } from 'react';
@@ -20,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { useHistoryConfig } from '@/context';
+import type { HistoryView } from './hooks';
 
 /**
  * The available rows-per-page options.
@@ -28,109 +26,83 @@ import { useHistoryConfig } from '@/context';
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
 /**
- * The route API for reading the history search params.
+ * The props for the `PageNav` component.
  */
-const routeApi = getRouteApi('/_authenticated/history');
+type PageNavProps = {
+  /**
+   * The number of rows across all pages.
+   */
+  readonly rowCount: number;
+  readonly page: number;
+  readonly pageCount: number;
+  readonly view: HistoryView;
+};
 
 /**
- * A React component that renders the pagination controls for the page.
+ * A React component that renders the pagination controls of the table.
  *
- * The controls render directly below the table. The selected page size and
- * page number are read from the route search params so the controls reflect
- * the user's selection immediately, while `pageCount` comes from the loaded
- * page. Changes are written to the search params, which re-runs the loader.
+ * They are hidden when every page size would show all the rows.
  */
-export function PageNav(): ReactNode {
-  // Fetch the loaded thread page.
-  const { page } = useHistoryConfig();
+export function PageNav(props: PageNavProps): ReactNode {
+  const { rowCount, page, pageCount, view } = props;
+  if (rowCount <= PAGE_SIZES[0]) {
+    return null;
+  }
 
-  // The total page count comes from the loaded page.
-  const { pageCount } = page;
+  const items = PAGE_SIZES.map((size) => (
+    <SelectItem key={size} value={size}>
+      {size}
+    </SelectItem>
+  ));
 
-  // The selected page size and number come from the search params, so the
-  // controls update immediately on selection regardless of the server echo.
-  const { pageSize, pageNumber } = routeApi.useSearch();
-
-  // Fetch the navigation handler for updating the search params.
-  const navigate = useNavigate();
-
-  // Create the callback to handle changing the page size.
-  const handlePageSizeChange = (value: string | null) => {
-    if (value === null) {
-      return;
-    }
-    const nextPageSize = Number(value);
-    navigate({
-      to: '.',
-      search: (prev) => ({ ...prev, pageSize: nextPageSize, pageNumber: 1 }),
-    });
-  };
-
-  // Create the callback to handle moving to the previous page.
-  const handlePrevious = () => {
-    navigate({
-      to: '.',
-      search: (prev) => ({ ...prev, pageNumber: pageNumber - 1 }),
-    });
-  };
-
-  // Create the callback to handle moving to the next page.
-  const handleNext = () => {
-    navigate({
-      to: '.',
-      search: (prev) => ({ ...prev, pageNumber: pageNumber + 1 }),
-    });
-  };
-
-  // Return the rendered component.
   return (
-    <nav className="flex w-full flex-row items-center justify-end gap-4 px-4 pb-4">
+    <nav
+      aria-label="Pages"
+      className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-sm text-muted-foreground"
+    >
       <Field className="w-fit flex-row items-center gap-2">
         <FieldLabel
           htmlFor="history-rows-per-page"
-          className="whitespace-nowrap text-sm text-muted-foreground"
+          className="font-normal whitespace-nowrap text-muted-foreground"
         >
           Rows per page
         </FieldLabel>
-        <Select value={`${pageSize}`} onValueChange={handlePageSizeChange}>
+        <Select
+          value={view.pageSize}
+          onValueChange={(size) => view.setPageSize(size!)}
+        >
           <SelectTrigger
             id="history-rows-per-page"
-            className="min-h-7 h-7 py-0"
+            className="h-7 min-h-7 bg-card py-0 text-foreground shadow-none"
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectGroup>
-              {PAGE_SIZES.map((size) => (
-                <SelectItem key={size} value={`${size}`}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectGroup>
+            <SelectGroup>{items}</SelectGroup>
           </SelectContent>
         </Select>
       </Field>
-      <span className="whitespace-nowrap text-sm text-muted-foreground">
-        {`Page ${pageNumber} of ${Math.max(pageCount, 1)}`}
+      <span className="whitespace-nowrap">
+        Page {page} of {pageCount}
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 text-foreground">
         <Button
           variant="ghost"
           size="sm"
-          disabled={pageNumber <= 1}
-          onClick={handlePrevious}
+          disabled={page <= 1}
+          onClick={() => view.setPage(page - 1)}
         >
-          <ChevronLeft />
+          <ChevronLeft aria-hidden="true" />
           Previous
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          disabled={pageNumber >= pageCount}
-          onClick={handleNext}
+          disabled={page >= pageCount}
+          onClick={() => view.setPage(page + 1)}
         >
           Next
-          <ChevronRight />
+          <ChevronRight aria-hidden="true" />
         </Button>
       </div>
     </nav>
