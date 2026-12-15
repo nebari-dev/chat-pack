@@ -67,7 +67,9 @@ export function RecentRow(props: RecentRowProps): ReactNode {
     status === 'running' ? <Spinner size="xs" aria-hidden="true" /> : null;
 
   // Keep the line while the preview loads, so the rows do not jump.
-  const preview = messages ? getPreview(messages) : '\u00a0';
+  const preview = messages
+    ? getPreview(messages, status === 'running')
+    : '\u00a0';
   const previewLine = preview ? (
     <span className="truncate text-[13px] leading-[18px] text-muted-foreground group-hover/row:text-muted-foreground-strong">
       {preview}

@@ -12,7 +12,9 @@ describe('getPreview', () => {
     const content =
       '## Results\n\n- **412** awards, see [the list](https://example.com)\n\n```sql\nselect 1\n```';
     const answer = { id: 'a', role: 'assistant', content } as const;
-    expect(getPreview([user, answer])).toBe('Results 412 awards, see the list');
+    expect(getPreview([user, answer], false)).toBe(
+      'Results 412 awards, see the list',
+    );
   });
 
   it('keeps underscores in names', () => {
@@ -21,28 +23,32 @@ describe('getPreview', () => {
       role: 'assistant',
       content: 'The permit_year column',
     } as const;
-    expect(getPreview([user, answer])).toBe('The permit_year column');
+    expect(getPreview([user, answer], false)).toBe('The permit_year column');
   });
 
-  it('shows the running tool ahead of the answer so far', () => {
-    const answer = {
-      id: 'a',
-      role: 'assistant',
-      content: 'Let me check.',
-      toolCalls: [
-        {
-          id: 't',
-          type: 'function',
-          function: { name: 'execute_query', arguments: '{}' },
-        },
-      ],
-    } as const;
-    expect(
-      getPreview([user, { ...answer, toolCalls: [...answer.toolCalls] }]),
-    ).toBe('Running execute_query…');
+  it('shows an unresolved tool only while a run is in flight', () => {
+    const messages = [
+      user,
+      {
+        id: 'a',
+        role: 'assistant' as const,
+        content: 'Let me check.',
+        toolCalls: [
+          {
+            id: 't',
+            type: 'function' as const,
+            function: { name: 'execute_query', arguments: '{}' },
+          },
+        ],
+      },
+    ];
+    expect(getPreview(messages, true)).toBe('Running execute_query…');
+
+    // The same messages are left behind when the run is stopped.
+    expect(getPreview(messages, false)).toBe('Let me check.');
   });
 
   it('is empty when there is no answer', () => {
-    expect(getPreview([user])).toBe('');
+    expect(getPreview([user], false)).toBe('');
   });
 });
