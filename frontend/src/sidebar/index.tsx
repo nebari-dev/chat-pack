@@ -7,15 +7,14 @@ import { useEffect, useState } from 'react';
 
 import {
   SidebarContent,
-  SidebarHeader,
   Sidebar as SidebarPrimitive,
   SidebarProvider,
-  SidebarTrigger,
 } from '@/components/ui/sidebar';
 
-import { Launcher } from './launcher';
-
-import { Recent } from './recent';
+import { Conversations } from './conversations';
+import { Footer } from './footer';
+import { NewChat } from './newchat';
+import { PinnedAgents } from './pinnedagents';
 
 /**
  * The viewport width below which the sidebar auto-collapses.
@@ -50,20 +49,27 @@ export function Sidebar(): ReactNode {
     return () => media.removeEventListener('change', onChange);
   }, []);
 
+  // Agents and chats have no room in the collapsed rail, so they are hidden
+  // rather than squeezed.
+  const sections = collapsed ? null : (
+    <>
+      <PinnedAgents />
+      <Conversations />
+    </>
+  );
+
   // Return the rendered component.
   return (
     <SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
       <SidebarPrimitive
         aria-label="Main"
-        className="rounded-none border-r border-border bg-sidebar"
+        className="rounded-none border-r border-border bg-sidebar data-[state=collapsed]:w-[49px]"
       >
-        <SidebarHeader className="justify-end group-data-[state=collapsed]/sidebar:justify-center">
-          <SidebarTrigger />
-        </SidebarHeader>
-        <SidebarContent className="gap-4">
-          <Launcher />
-          <Recent />
+        <SidebarContent className="gap-4 pt-3">
+          <NewChat />
+          {sections}
         </SidebarContent>
+        <Footer />
       </SidebarPrimitive>
     </SidebarProvider>
   );

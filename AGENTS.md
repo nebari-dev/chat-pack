@@ -37,7 +37,8 @@ Data flows through clearly separated layers — keep new code in the matching la
 - `src/queries/` — TanStack Query mutation/query factories built on top of `api/`.
 - `src/context/` — React contexts (`AppConfigContext` for available agents, `ChatConfigContext` for the current thread/agent/detail) plus `permissions`. Consumed via hooks like `useAgents()`, `useChatConfig()` that throw if used outside their provider.
 - `src/routes/` — TanStack Router routes. `_authenticated.tsx` is the auth-guarded layout; routes under `_authenticated/` require login.
-- Feature folders: `src/chat/`, `src/home/`, `src/sidebar/`, `src/history/` hold the UI for each area.
+- Feature folders: `src/chat/`, `src/home/`, `src/sidebar/`, `src/history/` hold the UI for each area. `src/agents/` holds what they share about agents: names, icons, search, and browser-saved pins.
+- New chats start on the home route (`/`), which holds the composer and agent picker. `/chat` only shows an existing thread and redirects home without one.
 
 **Generated files — never hand-edit:** `src/routeTree.gen.ts` (TanStack Router plugin) and `src/components/ui/*` (Nebari/shadcn registry). Biome is configured to ignore all of these.
 

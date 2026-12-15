@@ -11,7 +11,7 @@ import { Chat } from '@/chat';
 
 import { ChatConfigContext } from '@/context';
 
-import { agentsQuery, threadQuery } from '@/queries';
+import { threadQuery } from '@/queries';
 
 // The schema for the `/chat` route search params
 const searchSchema = z.object({
@@ -34,46 +34,27 @@ export const Route = createFileRoute('/_authenticated/chat')({
     // Extract the search params.
     const { agentId, threadId } = search;
 
-    // Fetch the agents for the application.
-    const agents = await client.fetchQuery(agentsQuery);
-
     // Fetch the thread for the query.
     //
     // If the `threadId` is `undefined` the fetch will return `null`.
-    //
-    // If the fetch throws, redirect to an empty thread.
-    let thread: api.Thread | null;
+    let thread: api.Thread | null = null;
     try {
       thread = await client.fetchQuery(threadQuery(threadId));
     } catch {
-      throw redirect({
-        replace: true,
-        search: { agentId },
-      });
+      // Fall through to the redirect below.
     }
 
-    // Branch based on whether a thread was loaded.
-    if (thread) {
-      // If the `agentId` matches the loaded thread, we are done.
-      if (thread.agentId === agentId) {
-        return;
-      }
+    // New chats start on the home page, so go there without a valid thread.
+    if (!thread) {
+      throw redirect({ to: '/', replace: true, search: { agentId } });
+    }
 
-      // Otherwise, redirect to sync the `agentId` with the thread.
+    // Sync the `agentId` with the thread if needed.
+    if (thread.agentId !== agentId) {
       throw redirect({
+        to: '/chat',
         replace: true,
         search: { agentId: thread.agentId, threadId: thread.id },
-      });
-    } else {
-      // If the `agentId` is valid, we are done.
-      if (agents.some((a) => a.id === agentId)) {
-        return;
-      }
-
-      // Otherwise, redirect to the first available agent.
-      throw redirect({
-        replace: true,
-        search: { agentId: agents[0].id },
       });
     }
   },
@@ -102,9 +83,12 @@ function RouteComponent() {
   const config = Route.useLoaderData();
 
   // Return the rendered component.
+  //
+  // The key gives each thread its own composer, so a draft or an in-progress
+  // submit does not carry over when switching threads.
   return (
     <ChatConfigContext value={config}>
-      <Chat />
+      <Chat key={config.thread?.id} />
     </ChatConfigContext>
   );
 }

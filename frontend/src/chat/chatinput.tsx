@@ -1,13 +1,19 @@
 /*-----------------------------------------------------------------------------
 | Copyright (c) 2025-present, OpenTeams Inc.
 |----------------------------------------------------------------------------*/
-import { Link } from '@tanstack/react-router';
+import { ArrowUp, Paperclip, Square, X } from 'lucide-react';
 
-import { ArrowUp, Hammer, Paperclip, Square, X } from 'lucide-react';
-
-import type { FormEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type {
+  FormEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+  RefObject,
+} from 'react';
 
 import { useCallback, useRef, useState } from 'react';
+
+import { getAgentName } from '@/agents';
 
 import type * as api from '@/api';
 
@@ -31,14 +37,32 @@ import { notifyError } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { abortRun } from '@/queries';
 
-import { useOnSubmit } from './hooks';
+import { AgentLock } from './agentlock';
 
-import { FRONTEND_TOOLS } from './tools';
+import { AgentPicker } from './agentpicker';
+
+import { useIsRunning, useOnSubmit } from './hooks';
+
+import { ToolsToggle } from './toolstoggle';
+
+/**
+ * The props for the `ChatInput` component.
+ */
+type ChatInputProps = {
+  /**
+   * The ref for the text area, for callers that fill in or focus the prompt.
+   */
+  readonly textAreaRef: RefObject<HTMLTextAreaElement | null>;
+};
 
 /**
  * A react component that renders the chat input box.
+ *
+ * The agent can be picked for a new chat and is fixed for an existing one.
  */
-export function ChatInput(): ReactNode {
+export function ChatInput(props: ChatInputProps): ReactNode {
+  const { textAreaRef } = props;
+
   // Define a type for holding file info.
   type FileInfo = {
     // A random unique id for the file.
@@ -48,18 +72,11 @@ export function ChatInput(): ReactNode {
     readonly file: File;
   };
 
-  // Fetch the agents and the current tools panel state from the chat config.
+  // Fetch the current thread and resolve its agent.
   const agents = useAgents();
-  const { showTools, agentId, thread } = useChatConfig();
-
-  // Resolve the current agent and determine whether any tools are available.
-  //
-  // The tools panel is available when either the agent provides backend tools
-  // or there are client-executed frontend tools to toggle, so an agent with no
-  // backend tools still exposes the available frontend tools.
+  const { agentId, thread } = useChatConfig();
   const agent = agents.find((a) => a.id === agentId);
-  const hasAgentTools = (agent?.capabilities?.tools?.items?.length ?? 0) > 0;
-  const hasTools = hasAgentTools || FRONTEND_TOOLS.length > 0;
+  const agentName = agent ? getAgentName(agent) : agentId;
 
   // Check file-related permissions.
   const canAttachFiles = useHasPermissions(['files:read', 'files:write']);
@@ -75,8 +92,8 @@ export function ChatInput(): ReactNode {
   // Create the ref for the form element.
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Create the ref for the text area element.
-  const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  // Create the ref for the input group, which the agent picker lines up with.
+  const groupRef = useRef<HTMLDivElement>(null);
 
   // Create the ref for the hidden input element.
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,6 +103,11 @@ export function ChatInput(): ReactNode {
 
   // Create the state to track the submitting state.
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // A run started from the home page, or before the user switched chats, is
+  // not covered by the local submitting state.
+  const isRunning = useIsRunning(thread?.id);
+  const isBusy = isSubmitting || isRunning;
 
   // Create the handler for the form submit.
   const handleSubmit = useCallback(
@@ -154,7 +176,7 @@ export function ChatInput(): ReactNode {
         setIsSubmitting(false);
       }
     },
-    [onSubmit, files],
+    [onSubmit, files, textAreaRef],
   );
 
   // Create the handler for the keydown event.
@@ -246,59 +268,13 @@ export function ChatInput(): ReactNode {
   const attachButton = (
     <InputGroupButton
       aria-label="Attach File"
-      disabled={isSubmitting || !!filePermissionTooltip}
+      disabled={isBusy || !!filePermissionTooltip}
       size="icon-sm"
+      className="size-7 text-foreground"
       onClick={filePermissionTooltip ? undefined : triggerInput}
     >
       <Paperclip />
     </InputGroupButton>
-  );
-
-  // Create the tools toggle button.
-  //
-  // The toggle flips the `showTools` search param, which opens or closes the
-  // tools panel (the agent identity and its tools) in the chat sidebar.
-  // When the agent provides no tools, the toggle is disabled.
-  const toolsLink = (
-    <Link
-      to="."
-      search={(prev) => ({
-        ...prev,
-        // Opening the tools panel closes any open message detail so
-        // the two never compete for the right sidebar slot.
-        detailId: undefined,
-        showTools: showTools ? undefined : true,
-      })}
-    />
-  );
-
-  const toolsButton = (
-    <InputGroupButton
-      render={hasTools ? toolsLink : undefined}
-      aria-label="Toggle tools panel"
-      title={hasTools ? 'Tools' : undefined}
-      size="icon-sm"
-      disabled={!hasTools}
-      className={cn(
-        'hover:no-underline',
-        showTools && 'bg-accent text-accent-foreground',
-      )}
-    >
-      <Hammer />
-    </InputGroupButton>
-  );
-
-  // Create the control that shows why the tools toggle is disabled. Like the
-  // attach button, the tooltip triggers on a wrapping span.
-  const toolsToggle = hasTools ? (
-    toolsButton
-  ) : (
-    <Tooltip>
-      <TooltipTrigger render={<span />}>{toolsButton}</TooltipTrigger>
-      <TooltipContent side="top">
-        This agent does not provide any tools.
-      </TooltipContent>
-    </Tooltip>
   );
 
   // Create the control that shows why file attachment is disabled, since a
@@ -312,15 +288,17 @@ export function ChatInput(): ReactNode {
     attachButton
   );
 
-  // Create the send button, which becomes Stop while a run is in flight.
-  const sendButton = isSubmitting ? (
+  // Create the send button, which becomes Stop while a run is in flight. A new
+  // chat has no run to stop until its thread exists, so it shows progress.
+  const canStop = isBusy && thread !== null;
+  const sendButton = canStop ? (
     <InputGroupButton
       aria-label="Stop"
       title="Stop"
       variant="default"
       size="icon-sm"
       onClick={handleStop}
-      className="rounded-full"
+      className="size-7 rounded-full"
     >
       <Square fill="currentColor" />
     </InputGroupButton>
@@ -329,8 +307,9 @@ export function ChatInput(): ReactNode {
       aria-label="Submit"
       variant="default"
       size="icon-sm"
+      loading={isBusy}
       onClick={handleClick}
-      className="rounded-full"
+      className="size-7 rounded-full"
     >
       <ArrowUp />
     </InputGroupButton>
@@ -344,13 +323,23 @@ export function ChatInput(): ReactNode {
       </InputGroupAddon>
     ) : null;
 
+  // Create the agent control and placeholder for a new or existing chat.
+  const agentControl = thread ? (
+    <AgentLock />
+  ) : (
+    <AgentPicker anchor={groupRef} />
+  );
+  const placeholder = thread
+    ? `Reply to ${agentName}…`
+    : `Ask ${agentName} about your data…`;
+
   // Return the rendered component.
   //
   // The upstream input group is restyled here to match the Nebari `Input`:
   // its fill, hover border, 2px focus ring, and motion tokens. Its dark-mode
   // fill is a `dark:` class, so only a `dark:` class can replace it.
   return (
-    <div className="pb-6 bg-canvas mx-auto w-full min-w-3xs max-w-3xl sticky bottom-0">
+    <div className="w-full">
       <input
         ref={inputRef}
         onChange={handleInputChange}
@@ -361,8 +350,9 @@ export function ChatInput(): ReactNode {
       />
       <form ref={formRef} onSubmit={handleSubmit}>
         <InputGroup
+          ref={groupRef}
           className={cn(
-            'bg-background shadow-none hover:border-border-strong dark:bg-background',
+            'rounded-lg bg-card shadow-xs hover:border-border-strong dark:bg-card',
             'transition-none motion-safe:transition-[color,background-color,border-color,box-shadow]',
             'motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-standard)',
             'has-[[data-slot=input-group-control]:focus-visible]:ring-2',
@@ -371,16 +361,18 @@ export function ChatInput(): ReactNode {
         >
           <InputGroupTextarea
             ref={textAreaRef}
-            disabled={isSubmitting}
+            disabled={isBusy}
+            rows={1}
             onKeyDown={handleKeyDown}
-            placeholder="Send a message..."
+            placeholder={placeholder}
             aria-label="Message"
-            className="field-sizing-content max-h-60 min-h-16 px-3 pt-3 disabled:bg-transparent"
+            className="field-sizing-content max-h-60 min-h-0 px-4 pt-3.5 pb-3 disabled:bg-transparent"
           />
           {fileRow}
-          <InputGroupAddon align="block-end" className="gap-1">
+          <InputGroupAddon align="block-end" className="px-3 pt-0 pb-3">
+            {agentControl}
             {attachControl}
-            {toolsToggle}
+            <ToolsToggle />
             <span className="grow" />
             {sendButton}
           </InputGroupAddon>
