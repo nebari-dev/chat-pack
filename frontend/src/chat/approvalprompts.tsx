@@ -35,7 +35,7 @@ export function ApprovalPrompts(props: ApprovalPrompts.Props): ReactNode {
 
   // Return the rendered component.
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       {pending.map((req) => (
         <Private.ApprovalCard key={req.id} request={req} />
       ))}

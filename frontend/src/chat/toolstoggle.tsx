@@ -29,7 +29,7 @@ export function ToolsToggle(): ReactNode {
   const label = count > 0 ? formatToolCount(count) : 'Tools';
 
   // The toggle flips the `showTools` search param. Opening the tools panel
-  // closes any open message detail so the two never compete for the right
+  // closes the steps panel so the two never compete for the right
   // sidebar slot.
   const link = (
     <Link

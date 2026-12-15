@@ -54,7 +54,7 @@ export const Route = createFileRoute('/_authenticated/chat')({
       throw redirect({
         to: '/chat',
         replace: true,
-        search: { agentId: thread.agentId, threadId: thread.id },
+        search: { ...search, agentId: thread.agentId },
       });
     }
   },

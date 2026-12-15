@@ -123,6 +123,49 @@ export function useOnSubmit() {
 }
 
 /**
+ * A hook for asking a question of the current thread again, with its files.
+ *
+ * @returns A function which starts a new run for the question.
+ */
+export function useAskAgain(): (question: agui.UserMessage) => void {
+  const { thread } = useChatConfig();
+
+  // A failure shows up in the chat and as a toast, so the promise is not used.
+  const { mutate: createRun } = useMutation(createRunMutation);
+
+  return (question) => {
+    if (thread) {
+      createRun({
+        threadId: thread.id,
+        messages: [{ ...question, id: crypto.randomUUID() }],
+        tools: enabledFrontendToolDefinitions(),
+        context: [],
+      });
+    }
+  };
+}
+
+/**
+ * A hook which returns the current time, updated every second while active.
+ *
+ * @param active - Whether the clock runs.
+ *
+ * @returns The time in epoch milliseconds.
+ */
+export function useNow(active: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    setNow(Date.now());
+    const intervalId = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(intervalId);
+  }, [active]);
+  return now;
+}
+
+/**
  * A hook which returns the ids of the threads with an in-flight run.
  *
  * A run is in-flight while the `createRunMutation` is pending, which spans

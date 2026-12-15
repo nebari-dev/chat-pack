@@ -7,6 +7,10 @@ import type { ReactNode } from 'react';
 
 import { useEffect, useRef } from 'react';
 
+import { useTheme } from '@/hooks/theme-provider';
+
+import { getChartTheme } from './theme';
+
 /**
  * Recursively parse JSON-encoded string values within an echart option.
  *
@@ -122,19 +126,23 @@ export function EChartRenderer(props: EChartRenderer.Props): ReactNode {
   // Extract the echart option.
   const { option, className } = props;
 
+  // Fetch the color mode, which the chart colors depend on.
+  const { isDarkMode } = useTheme();
+
   // Create the ref for the chart container node.
   const ref = useRef<HTMLDivElement>(null);
 
   // Create the ref for the chart instance.
   const chartRef = useRef<echarts.ECharts | null>(null);
 
-  // Setup the effect to create and dispose the chart instance.
+  // Setup the effect to create and dispose the chart instance. The theme is
+  // fixed at creation, so a color mode change needs a new chart.
   useEffect(() => {
     // Fetch the chart container node.
     const node = ref.current!;
 
     // Initialize the chart.
-    const chart = echarts.init(node);
+    const chart = echarts.init(node, getChartTheme());
 
     // Store the chart instance.
     chartRef.current = chart;
@@ -170,7 +178,7 @@ export function EChartRenderer(props: EChartRenderer.Props): ReactNode {
       // Clear the chart instance.
       chartRef.current = null;
     };
-  }, []);
+  }, [isDarkMode]);
 
   // Setup the effect to apply the option to the chart.
   useEffect(() => {
@@ -190,7 +198,7 @@ export function EChartRenderer(props: EChartRenderer.Props): ReactNode {
     } catch (error) {
       console.error('Failed to render chart option:', error);
     }
-  }, [option]);
+  }, [option, isDarkMode]);
 
   // Return the rendered component.
   return <div ref={ref} className={className} />;

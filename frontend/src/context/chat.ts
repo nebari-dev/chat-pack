@@ -34,10 +34,11 @@ export type ChatConfig = {
   readonly agentId: string;
 
   /**
-   * The id of the message to show as a detail in the chat sidebar.
+   * The id of the step to show in the steps panel. This is a tool call id or
+   * a reasoning message id.
    *
-   * This is not guaranteed by the loader to be a valid message id.
-   * i.e. it might not reference an actual message in the thread.
+   * This is not guaranteed by the loader to be a valid id.
+   * i.e. it might not reference an actual step in the thread.
    * Consumers should account for that possibility.
    */
   readonly detailId: string | undefined;
@@ -46,7 +47,7 @@ export type ChatConfig = {
    * Whether the tools panel is open in the chat sidebar.
    *
    * When `true`, the chat renders the tools panel (available tools
-   * and capabilities) in place of the message detail sidebar.
+   * and capabilities) in place of the steps panel.
    *
    * This can be changed by navigating to the `/chat` route with the
    * desired `showTools` search param.
