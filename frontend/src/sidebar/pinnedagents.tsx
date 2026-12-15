@@ -35,7 +35,7 @@ export function PinnedAgents(): ReactNode {
   const links = pinnedAgents.map((agent) => (
     <SidebarMenuItem key={agent.id}>
       <SidebarMenuButton
-        className="px-2 text-base"
+        className="px-2 text-sm"
         render={<Link to="/" search={{ agentId: agent.id }} />}
       >
         <AgentIcon agent={agent} />

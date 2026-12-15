@@ -36,7 +36,7 @@ export function Footer(): ReactNode {
       )}
     >
       <SidebarMenuButton
-        className="min-w-0 px-2 text-base"
+        className="min-w-0 px-2 text-sm"
         active={!!matchRoute({ to: '/history' })}
         tooltip="All conversations"
         aria-label={collapsed ? 'All conversations' : undefined}
