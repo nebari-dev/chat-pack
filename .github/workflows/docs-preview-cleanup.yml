@@ -27,14 +27,34 @@ jobs:
         run: |
           set -euo pipefail
           base="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/pages/projects/${CF_PROJECT}/deployments"
-          ids=$(curl -fsS -H "Authorization: Bearer ${CF_API_TOKEN}" "${base}?env=preview&per_page=100" \
-            | jq -r --arg b "$BRANCH" '.result[] | select(.deployment_trigger.metadata.branch == $b) | .id')
+          # Call the API. On failure, print only Cloudflare's error codes and messages.
+          cf() {
+            local body
+            if ! body=$(curl --fail-with-body -sS -H "Authorization: Bearer ${CF_API_TOKEN}" "$@"); then
+              jq -r '.errors[] | "Cloudflare error \(.code): \(.message)"' <<<"$body" >&2 \
+                || echo "Cloudflare did not return a JSON error message." >&2
+              return 1
+            fi
+            printf '%s\n' "$body"
+          }
+          # Cloudflare rejects more than 25 deployments per page with a 400 (error 8000024).
+          # List every page before deleting, because deletions shift later pages.
+          ids=""
+          page=1
+          total_pages=1
+          while [ "$page" -le "$total_pages" ]; do
+            list=$(cf "${base}?env=preview&per_page=25&page=${page}")
+            found=$(jq -r --arg b "$BRANCH" '.result[] | select(.deployment_trigger.metadata.branch == $b) | .id' <<<"$list")
+            ids+="${found:+$found }"
+            total_pages=$(jq -er '.result_info.total_pages' <<<"$list")
+            page=$((page + 1))
+          done
           if [ -z "$ids" ]; then
             echo "No preview deployments found for branch '$BRANCH'."
             exit 0
           fi
           for id in $ids; do
             echo "Deleting preview deployment $id (branch '$BRANCH')"
-            curl -fsS -X DELETE -H "Authorization: Bearer ${CF_API_TOKEN}" "${base}/${id}?force=true" >/dev/null
+            cf -X DELETE "${base}/${id}?force=true" >/dev/null
           done
           echo "Cleaned up preview deployments for branch '$BRANCH'."
