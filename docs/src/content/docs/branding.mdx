@@ -41,7 +41,8 @@ defaults and looks identical to an unbranded deployment.
 
 Theme tokens are the camelCase form of the [Nebari design system](https://github.com/nebari-dev/nebari-design)'s
 semantic CSS variables; each is applied over the built-in theme at runtime as its `--kebab-case`
-custom property (`primaryHover` → `--primary-hover`). Unknown keys are ignored. The full list is
+custom property (`primaryHover` → `--primary-hover`). Unknown keys are ignored with a warning in the
+browser console. The full list is
 `THEME_TOKENS` in `frontend/src/config/index.ts`; the ones most deployments touch:
 
 | Token | What it colors |
@@ -57,10 +58,26 @@ custom property (`primaryHover` → `--primary-hover`). Unknown keys are ignored
 
 Values can be any CSS color (`#0066cc`, `oklch(55% 0.19 311)`, …).
 
-:::caution[Renamed in this release]
-The earlier brand keys (`bgBrandDefault`, `bdBrandDefault`, `textBrandOnBrand`, …) are no longer
-recognized and are ignored. Map them to the Nebari names — for example `bgBrandDefault` →
-`primary`, `bdBrandDefault` → `primaryHover`, `textBrandOnBrand` → `primaryForeground`.
+`theme.light` colors apply in light mode only. Dark mode keeps the built-in colors until you set
+`theme.dark`, so set the brand colors in both. The exception is `radius`: a light `radius` also
+applies in dark mode unless `theme.dark` sets its own.
+
+:::caution[Breaking change: renamed theme tokens]
+The earlier token names are no longer recognized. They are ignored, and the browser console logs a
+warning for each one. Rename them as follows:
+
+| Old name | New name |
+| --- | --- |
+| `bgBrandDefault` | `primary` (also set `ring` for focus rings) |
+| `bdBrandDefault` | `primaryHover` |
+| `textBrandOnBrand` | `primaryForeground` |
+| `bgWhite` | `canvas`, `card`, `sidebar` |
+| `bgNeutralDark`, `bgNeutralDefault` | `muted`, `accent` |
+| `bdNeutralDefault` | `border` |
+| `textNeutralDefault` | `foreground` |
+| `textNeutralSecondary` | `mutedForeground` |
+| `radius` | `radius` (unchanged) |
+| `bgNeutralXdark`, `bgNeutralWhite`, `bgBrandSecondary`, `bdNeutralSecondary` | None. The app did not use them, so remove them. |
 :::
 
 Values are validated at runtime for security: any value containing `;`, `{`, `}`, quotes, `url(`,

@@ -62,12 +62,7 @@ export function PinnedAgents(): ReactNode {
         variant="ghost"
         size="xs"
         className="self-start"
-        render={
-          <Link
-            to="/"
-            search={(prev) => ({ agentId: prev.agentId, browse: true })}
-          />
-        }
+        render={<Link to="/agents" />}
       >
         Browse all agents ({agents.length})
       </Button>

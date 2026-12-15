@@ -18,7 +18,6 @@ import { Home, NoAgents } from '@/home';
 // The schema for the `/` route search params
 const searchSchema = z.object({
   agentId: z.string().optional(),
-  browse: z.boolean().optional(),
 });
 
 /**

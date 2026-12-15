@@ -110,6 +110,25 @@ test.describe('home page', () => {
     ).toBeVisible();
   });
 
+  test('keeps light branding colors out of dark mode', async ({ page }) => {
+    await page.route('**/config.json', (route) =>
+      route.fulfill({
+        json: { branding: { theme: { light: { primary: '#0066cc' } } } },
+      }),
+    );
+    const getPrimary = () =>
+      page.evaluate(() =>
+        getComputedStyle(document.documentElement)
+          .getPropertyValue('--primary')
+          .trim(),
+      );
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect.poll(getPrimary).toBe('#0066cc');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(getPrimary).not.toBe('#0066cc');
+  });
+
   test('shows the Nebari header across the full page width', async ({
     page,
   }) => {
@@ -205,7 +224,7 @@ test.describe('agent picker', () => {
     const pinned = page.getByRole('region', { name: 'Pinned agents' });
     await expect(pinned.getByRole('listitem')).toHaveCount(2);
 
-    await page.getByRole('link', { name: /Browse all agents/ }).click();
+    await page.getByRole('button', { name: /^Agent:/ }).click();
     const picker = page.getByRole('dialog', { name: 'Choose an agent' });
     const pin = picker.getByRole('button', { name: 'Pin Test Agent' });
     await expect(pin).toHaveAttribute('aria-pressed', 'true');
@@ -231,7 +250,8 @@ test.describe('agent picker', () => {
   test('has no serious accessibility violations', {
     tag: '@a11y',
   }, async ({ page }) => {
-    await page.goto('/?browse=true');
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Agent:/ }).click();
     await expect(
       page.getByRole('dialog', { name: 'Choose an agent' }),
     ).toBeVisible();
