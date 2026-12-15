@@ -115,16 +115,14 @@ export function ThreadsTable(): ReactNode {
     );
   }
 
-  // Return the rendered component.
+  // Return the rendered component. The table draws its own border.
   return (
     <div className="p-4 overflow-y-auto">
-      <div className="rounded-sm border border-border">
-        <Table>
-          <TableHeader>{headerRows}</TableHeader>
-          <TableBody>{bodyRows}</TableBody>
-        </Table>
-        <Private.ClearDeleteBar table={table} />
-      </div>
+      <Table>
+        <TableHeader>{headerRows}</TableHeader>
+        <TableBody>{bodyRows}</TableBody>
+      </Table>
+      <Private.ClearDeleteBar table={table} />
     </div>
   );
 }

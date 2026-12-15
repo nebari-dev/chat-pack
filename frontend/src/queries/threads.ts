@@ -21,6 +21,8 @@ import { classifyError, RunError } from '@/lib/errors';
 
 import { notifyError } from '@/lib/notifications';
 
+import { setThreadMarker } from '@/store';
+
 /**
  * The maximum number of frontend-tool round-trips allowed for a single
  * submission, after which the loop stops to avoid runaway tool calling.
@@ -48,6 +50,31 @@ export const threadPageQuery = (options: api.getThreadPage.Options) => {
     staleTime: 1000 * 60 * 5, // 5min
   });
 };
+
+/**
+ * How many threads to load for the sidebar and home page.
+ *
+ * The backend can only sort by creation time, so an older thread with a new
+ * reply is missed once this many newer threads exist. It stays reachable from
+ * the history page.
+ */
+const RECENT_THREAD_COUNT = 50;
+
+/**
+ * A query for fetching the recent threads, most recently active first.
+ */
+export const recentThreadsQuery = queryOptions({
+  ...threadPageQuery({
+    pageSize: RECENT_THREAD_COUNT,
+    pageNumber: 1,
+    sortBy: 'createdAt',
+    sortOrder: 'descending',
+  }),
+  select: (page) =>
+    page.items.toSorted((a, b) =>
+      api.getThreadUpdatedAt(b).localeCompare(api.getThreadUpdatedAt(a)),
+    ),
+});
 
 /**
  * A mutation for deleting threads.
@@ -241,6 +268,13 @@ export const createRunMutation = mutationOptions({
           context: options.context,
         };
       }
+
+      // Mark the result for the user to find. A backend error ends the
+      // stream normally, so it is read back from the inline error state.
+      const error = context.client.getQueryData(
+        threadErrorKey(options.threadId),
+      );
+      setThreadMarker(options.threadId, error ? 'failed' : 'unread');
     } catch (error) {
       // A user-initiated cancel aborts the fetch, which surfaces here as an
       // abort error. Swallow it so it is not reported as a failure — the
@@ -266,6 +300,12 @@ export const createRunMutation = mutationOptions({
       threadErrorKey(options.threadId),
       classifyError(error).message,
     );
+    setThreadMarker(options.threadId, 'failed');
+  },
+  onSettled: (_data, _error, _options, _onMutateResult, context) => {
+    // A new run changes when its thread was last active, which the sidebar
+    // and home page sort and group by.
+    context.client.invalidateQueries({ queryKey: ['threads'] });
   },
 });
 

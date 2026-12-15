@@ -7,6 +7,8 @@ import { useMutation, useMutationState } from '@tanstack/react-query';
 
 import { useNavigate } from '@tanstack/react-router';
 
+import { useAtomValue } from 'jotai';
+
 import { useCallback, useEffect, useState } from 'react';
 
 import * as api from '@/api';
@@ -14,6 +16,8 @@ import * as api from '@/api';
 import { useChatConfig, useHasPermissions } from '@/context';
 
 import { createRunMutation, createThreadMutation } from '@/queries';
+
+import { type ThreadMarker, threadMarkersAtom } from '@/store';
 
 import { enabledFrontendToolDefinitions } from './tools';
 
@@ -80,15 +84,15 @@ export function useOnSubmit() {
           // Create a new thread with the user's selected agent.
           const thread = await createThread({ agentId, name });
 
-          // Navigate to the new thread id, preserving the other search
-          // params (e.g. the open tools panel) and clearing the stale
-          // detail id, which referred to the prior context.
+          // Navigate to the new thread, keeping the tools panel open if it
+          // was. This unmounts the home page that started the chat, but the
+          // rest of this callback still runs.
           navigate({
-            to: '.',
+            to: '/chat',
             search: (prev) => ({
-              ...prev,
+              agentId,
               threadId: thread.id,
-              detailId: undefined,
+              showTools: prev.showTools,
             }),
           });
 
@@ -119,18 +123,13 @@ export function useOnSubmit() {
 }
 
 /**
- * A hook for determining whether a thread has an in-flight run.
+ * A hook which returns the ids of the threads with an in-flight run.
  *
  * A run is in-flight while the `createRunMutation` is pending, which spans
  * from message submit until the response stream completes.
- *
- * @param threadId - The id of the thread to check, if any.
- *
- * @returns `true` if the given thread currently has a pending run.
  */
-export function useIsRunning(threadId: string | undefined): boolean {
-  // Collect the thread ids of all currently pending runs.
-  const pendingThreadIds = useMutationState({
+function useRunningThreadIds(): readonly (string | undefined)[] {
+  return useMutationState({
     filters: { mutationKey: ['thread', 'run'], status: 'pending' },
     select: (mutation) => {
       const variables = mutation.state.variables as
@@ -139,9 +138,37 @@ export function useIsRunning(threadId: string | undefined): boolean {
       return variables?.threadId;
     },
   });
+}
 
-  // The thread is running if its id is among the pending runs.
-  return threadId !== undefined && pendingThreadIds.includes(threadId);
+/**
+ * A hook for determining whether a thread has an in-flight run.
+ *
+ * @param threadId - The id of the thread to check, if any.
+ *
+ * @returns `true` if the given thread currently has a pending run.
+ */
+export function useIsRunning(threadId: string | undefined): boolean {
+  const runningThreadIds = useRunningThreadIds();
+  return threadId !== undefined && runningThreadIds.includes(threadId);
+}
+
+/**
+ * The status to show for a thread in a list of threads.
+ */
+export type ThreadStatus = 'running' | ThreadMarker;
+
+/**
+ * A hook which returns a function to look up the status of any thread.
+ *
+ * Only runs started in the current browser session have a status.
+ */
+export function useThreadStatus(): (
+  threadId: string,
+) => ThreadStatus | undefined {
+  const runningThreadIds = useRunningThreadIds();
+  const markers = useAtomValue(threadMarkersAtom);
+  return (threadId) =>
+    runningThreadIds.includes(threadId) ? 'running' : markers.get(threadId);
 }
 
 /**

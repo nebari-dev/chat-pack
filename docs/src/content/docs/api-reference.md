@@ -37,7 +37,7 @@ The frontend container serves its own `/healthz` from nginx.
 | `GET` | `/api/agents` | The agents from `config.yml`: `[{ id, capabilities, quickPrompts }]`. |
 
 `capabilities.identity` (`name`, `provider`, `description`) is what the picker renders;
-`quickPrompts` are the suggestion cards shown in an empty chat, each `{ title, description?,
+`quickPrompts` are the suggestions the home page shows a user with no chats yet, each `{ title, description?,
 prompt }`.
 
 Do not confuse `GET /api/config` with the frontend's `/config.json` — the latter is a static file

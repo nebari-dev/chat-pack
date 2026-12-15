@@ -42,6 +42,12 @@ const client = new QueryClient({
   mutationCache: new MutationCache({ onError: (error) => notifyError(error) }),
 });
 
+// Keep run errors for the whole session. They are only held in the cache, and
+// the sidebar can point to a failed run long after the default cleanup time.
+client.setQueryDefaults(['thread', 'error'], {
+  gcTime: Number.POSITIVE_INFINITY,
+});
+
 // Create the main router object.
 const router = createRouter({
   routeTree,
