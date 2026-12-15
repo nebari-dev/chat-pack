@@ -15,6 +15,8 @@ import type { FrontendTool } from './types';
  * can react gracefully instead of the run failing.
  */
 export const getCurrentLocationTool: FrontendTool = {
+  label: 'Use your location',
+  summary: 'When a question needs it',
   definition: {
     name: 'get_current_location',
     description:

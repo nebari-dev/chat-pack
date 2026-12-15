@@ -18,10 +18,7 @@ export function ViewStepsButton(props: {
 }): ReactNode {
   const { stepId } = props;
   const link = (
-    <Link
-      to="."
-      search={(prev) => ({ ...prev, detailId: stepId, showTools: undefined })}
-    />
+    <Link to="." search={(prev) => ({ ...prev, detailId: stepId })} />
   );
   return (
     <Button variant="ghost" render={link}>

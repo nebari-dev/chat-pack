@@ -8,7 +8,7 @@ An agent calls a tool either **on the server** or **in the browser**:
 - **Server-side tools** are Python functions registered on the agent. They run inside the Ravnar
   pod when the agent calls them, and are always advertised.
 - **Client-side tools** are TypeScript functions in the frontend. They are advertised per-browser
-  with the run, execute in the user's tab, and can be toggled from the **tools panel** in the UI.
+  with the run, execute in the user's tab, and can be toggled from the **tools menu** in the UI.
 
 The split matters: server tools reach cluster resources — databases, internal APIs, the file
 system — while client tools reach things only the browser has: the user's location, their
@@ -85,7 +85,7 @@ with an async `handler` that runs locally.
 | `get_current_location` | _none_ | enabled | Reads the user's coordinates via the browser Geolocation API. The browser prompts for permission; a denial or an unavailable API returns `{ error }` rather than failing the run. |
 | `request_user_approval` | `action` (required), `details` (optional) | disabled | A human-in-the-loop gate. The run pauses, an approval card appears, and the promise resolves only once the user decides — returning `{ decision: 'approved' \| 'rejected' }`. Requests are scoped to the thread that raised them. |
 
-Users toggle these in the tools panel; a disabled tool is never advertised to the agent, so the
+Users switch these on or off for each chat in the tools menu, and the choice is saved in the browser. A disabled tool is never advertised to the agent, so the
 model cannot call it at all.
 
 ### The run loop
@@ -113,6 +113,10 @@ Implement a `FrontendTool` and append it to `FRONTEND_TOOLS`:
 import type { FrontendTool } from './types';
 
 export const copyToClipboardTool: FrontendTool = {
+  // Shown in the tools menu.
+  label: 'Copy to clipboard',
+  summary: 'When you ask for a copy',
+
   definition: {
     name: 'copy_to_clipboard',
     description: "Copy text to the user's clipboard.",
@@ -143,4 +147,4 @@ Two things worth keeping in mind when you write one:
 - **Return errors, do not throw them.** A structured `{ error: '...' }` lets the model recover
   and try something else.
 - **Ship anything consequential opt-in.** `defaultEnabled: false` keeps a tool out of every run
-  until the user turns it on in the tools panel.
+  until the user turns it on in the tools menu.

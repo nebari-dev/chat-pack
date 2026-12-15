@@ -21,7 +21,14 @@ import { classifyError, RunError } from '@/lib/errors';
 
 import { notifyError } from '@/lib/notifications';
 
-import { endRun, endStep, setThreadMarker, startRun, startStep } from '@/store';
+import {
+  endRun,
+  endStep,
+  forgetToolChoices,
+  setThreadMarker,
+  startRun,
+  startStep,
+} from '@/store';
 
 /**
  * The maximum number of frontend-tool round-trips allowed for a single
@@ -83,7 +90,8 @@ export const deleteThreadsMutation = mutationOptions({
   mutationFn: (ids: readonly string[]) => {
     return api.deleteThreads(ids);
   },
-  onSuccess: (_, __, ___, context) => {
+  onSuccess: (_, ids, ___, context) => {
+    forgetToolChoices(ids);
     context.client.invalidateQueries({ queryKey: ['threads'] });
   },
   onError: console.error.bind(console),

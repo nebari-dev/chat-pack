@@ -17,7 +17,11 @@ import { useChatConfig, useHasPermissions } from '@/context';
 
 import { createRunMutation, createThreadMutation } from '@/queries';
 
-import { type ThreadMarker, threadMarkersAtom } from '@/store';
+import {
+  assignNewChatTools,
+  type ThreadMarker,
+  threadMarkersAtom,
+} from '@/store';
 
 import { enabledFrontendToolDefinitions } from './tools';
 
@@ -84,17 +88,11 @@ export function useOnSubmit() {
           // Create a new thread with the user's selected agent.
           const thread = await createThread({ agentId, name });
 
-          // Navigate to the new thread, keeping the tools panel open if it
-          // was. This unmounts the home page that started the chat, but the
-          // rest of this callback still runs.
-          navigate({
-            to: '/chat',
-            search: (prev) => ({
-              agentId,
-              threadId: thread.id,
-              showTools: prev.showTools,
-            }),
-          });
+          assignNewChatTools(thread.id);
+
+          // Navigate to the new thread. This unmounts the home page that
+          // started the chat, but the rest of this callback still runs.
+          navigate({ to: '/chat', search: { agentId, threadId: thread.id } });
 
           // Return the new thread id.
           return thread.id;
@@ -111,7 +109,7 @@ export function useOnSubmit() {
       await createRun({
         threadId: tid,
         messages: [msg],
-        tools: enabledFrontendToolDefinitions(),
+        tools: enabledFrontendToolDefinitions(tid),
         context: [], // TODO support client-side context.
       });
     },
@@ -138,7 +136,7 @@ export function useAskAgain(): (question: agui.UserMessage) => void {
       createRun({
         threadId: thread.id,
         messages: [{ ...question, id: crypto.randomUUID() }],
-        tools: enabledFrontendToolDefinitions(),
+        tools: enabledFrontendToolDefinitions(thread.id),
         context: [],
       });
     }

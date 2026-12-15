@@ -43,7 +43,7 @@ import { AgentPicker } from './agentpicker';
 
 import { useIsRunning, useOnSubmit } from './hooks';
 
-import { ToolsToggle } from './toolstoggle';
+import { ToolsMenu } from './toolsmenu';
 
 /**
  * The props for the `ChatInput` component.
@@ -92,7 +92,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   // Create the ref for the form element.
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Create the ref for the input group, which the agent picker lines up with.
+  // Create the ref for the input group, which the menus line up with.
   const groupRef = useRef<HTMLDivElement>(null);
 
   // Create the ref for the hidden input element.
@@ -385,7 +385,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
           <InputGroupAddon align="block-end" className="px-3 pt-0 pb-3">
             {agentControl}
             {attachControl}
-            <ToolsToggle />
+            <ToolsMenu composerRef={groupRef} />
             <span className="grow" />
             {sendButton}
           </InputGroupAddon>

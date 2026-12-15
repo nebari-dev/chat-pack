@@ -20,7 +20,6 @@ import { ChatOutput } from './chatoutput';
 import { Header } from './header';
 import { useThreadStatus } from './hooks';
 import { StepsPanel } from './stepspanel';
-import { ToolsPanel } from './toolspanel';
 import { buildTurns } from './turns';
 import { Viewport } from './viewport';
 
@@ -30,7 +29,7 @@ import { Viewport } from './viewport';
  * This component must be wrapped in a `ChatConfigContext`.
  */
 export function Chat(): ReactNode {
-  const { thread, detailId, showTools } = useChatConfig();
+  const { thread, detailId } = useChatConfig();
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
   // Clear the thread's unread or failed marker, since opening it shows the
@@ -59,29 +58,16 @@ export function Chat(): ReactNode {
     textArea.focus();
   };
 
-  let panel: ReactNode = null;
-  if (showTools) {
-    panel = <ToolsPanel />;
-  } else if (turn && step) {
-    panel = (
-      <StepsPanel
-        turn={turn}
-        step={step}
-        isRunning={status === 'running' && turn === turns.at(-1)}
-      />
-    );
-  }
-
-  const aside = panel ? (
-    <aside
-      className={cn(
-        'w-full shrink-0 overflow-hidden border-l border-border bg-card max-lg:border-l-0',
-        showTools ? 'lg:w-96' : 'lg:w-[420px]',
-      )}
-    >
-      {panel}
-    </aside>
-  ) : null;
+  const panel =
+    turn && step ? (
+      <aside className="w-full shrink-0 overflow-hidden border-l border-border bg-card max-lg:border-l-0 lg:w-[420px]">
+        <StepsPanel
+          turn={turn}
+          step={step}
+          isRunning={status === 'running' && turn === turns.at(-1)}
+        />
+      </aside>
+    ) : null;
 
   // The panel covers the chat on a narrow screen. The chat is hidden rather
   // than removed, so the composer keeps its text.
@@ -97,7 +83,7 @@ export function Chat(): ReactNode {
             </div>
           </Viewport>
         </div>
-        {aside}
+        {panel}
       </div>
     </main>
   );

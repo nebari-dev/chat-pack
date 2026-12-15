@@ -33,6 +33,16 @@ export type FrontendToolContext = {
  */
 export type FrontendTool = {
   /**
+   * The plain-language name shown in the tools menu.
+   */
+  readonly label: string;
+
+  /**
+   * A few words on when the tool is used, shown in the tools menu.
+   */
+  readonly summary: string;
+
+  /**
    * The ag-ui tool definition advertised to the agent.
    *
    * The `parameters` field should be a JSON Schema describing the arguments
@@ -59,7 +69,7 @@ export type FrontendTool = {
    * Whether the tool is advertised to the agent by default.
    *
    * Defaults to `true`. Set to `false` for tools that should start disabled
-   * and only be offered after the user opts in via the tools panel.
+   * and only be offered after the user opts in in the tools menu.
    */
   readonly defaultEnabled?: boolean;
 };

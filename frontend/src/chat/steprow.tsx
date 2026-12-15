@@ -92,7 +92,7 @@ export function StepRow(props: StepRowProps): ReactNode {
   return (
     <Link
       to="."
-      search={(prev) => ({ ...prev, detailId: step.id, showTools: undefined })}
+      search={(prev) => ({ ...prev, detailId: step.id })}
       aria-current={isSelected || undefined}
       className={cn(
         'group flex h-9 items-center gap-2.5 rounded-md px-3 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
