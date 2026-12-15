@@ -132,6 +132,8 @@ export function usePendingApprovals(
  * decision is returned to the agent so it can proceed or change course.
  */
 export const requestApprovalTool: FrontendTool = {
+  label: 'Ask before acting',
+  summary: 'Waits for your OK',
   definition: {
     name: 'request_user_approval',
     description:
@@ -163,7 +165,7 @@ export const requestApprovalTool: FrontendTool = {
     },
   },
 
-  // Start disabled; the user opts in via the tools panel.
+  // Start disabled; the user opts in in the tools menu.
   defaultEnabled: false,
 
   handler: (args, context): Promise<JSONValue> => {

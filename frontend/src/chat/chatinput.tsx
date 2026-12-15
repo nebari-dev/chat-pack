@@ -43,7 +43,7 @@ import { AgentPicker } from './agentpicker';
 
 import { useIsRunning, useOnSubmit } from './hooks';
 
-import { ToolsToggle } from './toolstoggle';
+import { ToolsMenu } from './toolsmenu';
 
 /**
  * The props for the `ChatInput` component.
@@ -92,7 +92,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   // Create the ref for the form element.
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Create the ref for the input group, which the agent picker lines up with.
+  // Create the ref for the input group, which the menus line up with.
   const groupRef = useRef<HTMLDivElement>(null);
 
   // Create the ref for the hidden input element.
@@ -109,12 +109,22 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   const isRunning = useIsRunning(thread?.id);
   const isBusy = isSubmitting || isRunning;
 
+  // A new chat leaves this page once its thread exists, so a draft written
+  // before then would be lost.
+  const isStarting = isBusy && thread === null;
+
   // Create the handler for the form submit.
   const handleSubmit = useCallback(
     async (event: FormEvent) => {
       // Stop the event when submitting a chat request.
       event.stopPropagation();
       event.preventDefault();
+
+      // Keep the draft while a run is in flight. The user can write the next
+      // message, but only send it once the run ends.
+      if (isBusy) {
+        return;
+      }
 
       // Fetch the current `textarea` node.
       const textarea = textAreaRef.current!;
@@ -176,7 +186,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
         setIsSubmitting(false);
       }
     },
-    [onSubmit, files, textAreaRef],
+    [onSubmit, files, textAreaRef, isBusy],
   );
 
   // Create the handler for the keydown event.
@@ -268,7 +278,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   const attachButton = (
     <InputGroupButton
       aria-label="Attach File"
-      disabled={isBusy || !!filePermissionTooltip}
+      disabled={isStarting || !!filePermissionTooltip}
       size="icon-sm"
       className="size-7 text-foreground"
       onClick={filePermissionTooltip ? undefined : triggerInput}
@@ -329,8 +339,11 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   ) : (
     <AgentPicker anchor={groupRef} />
   );
+  const replyPlaceholder = isBusy
+    ? `${agentName} is working. You can type your next message…`
+    : `Reply to ${agentName}…`;
   const placeholder = thread
-    ? `Reply to ${agentName}…`
+    ? replyPlaceholder
     : `Ask ${agentName} about your data…`;
 
   // Return the rendered component.
@@ -361,7 +374,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
         >
           <InputGroupTextarea
             ref={textAreaRef}
-            disabled={isBusy}
+            disabled={isStarting}
             rows={1}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
@@ -372,7 +385,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
           <InputGroupAddon align="block-end" className="px-3 pt-0 pb-3">
             {agentControl}
             {attachControl}
-            <ToolsToggle />
+            <ToolsMenu composerRef={groupRef} />
             <span className="grow" />
             {sendButton}
           </InputGroupAddon>

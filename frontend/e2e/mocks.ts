@@ -174,3 +174,71 @@ export async function mockCreateThread(page: Page): Promise<void> {
     });
   });
 }
+
+/**
+ * Mock the event stream of every run.
+ *
+ * Playwright can only fulfill a request in one piece, so this replaces `fetch`
+ * for runs. Call this before navigating.
+ *
+ * @param page - The page to mock.
+ *
+ * @param events - The AG-UI events to send.
+ *
+ * @param keepOpen - Whether the run stays in flight until it is stopped.
+ */
+export async function mockRun(
+  page: Page,
+  events: readonly Record<string, unknown>[],
+  keepOpen = false,
+): Promise<void> {
+  await page.addInitScript(
+    ({ events, keepOpen }) => {
+      const originalFetch = window.fetch;
+      window.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (!/\/api\/threads\/[^/]+\/runs$/.test(url)) {
+          return originalFetch(input, init);
+        }
+        const signal =
+          init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        const body = new ReadableStream({
+          start(controller) {
+            const encoder = new TextEncoder();
+            for (const event of events) {
+              const data = `data: ${JSON.stringify(event)}\n\n`;
+              controller.enqueue(encoder.encode(data));
+            }
+            if (keepOpen) {
+              signal?.addEventListener('abort', () =>
+                controller.error(signal.reason),
+              );
+            } else {
+              controller.close();
+            }
+          },
+        });
+        return new Response(body, {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      };
+    },
+    { events, keepOpen },
+  );
+}
+
+/**
+ * Replace the messages of a mocked thread.
+ *
+ * Call this after `mockData` and before navigating.
+ */
+export async function mockMessages(
+  page: Page,
+  threadId: string,
+  messages: readonly unknown[],
+): Promise<void> {
+  await page.route(
+    new RegExp(`^https?://[^/]+/api/threads/${threadId}/messages$`),
+    (route) => route.fulfill({ json: messages }),
+  );
+}

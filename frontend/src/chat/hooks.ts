@@ -17,7 +17,11 @@ import { useChatConfig, useHasPermissions } from '@/context';
 
 import { createRunMutation, createThreadMutation } from '@/queries';
 
-import { type ThreadMarker, threadMarkersAtom } from '@/store';
+import {
+  assignNewChatTools,
+  type ThreadMarker,
+  threadMarkersAtom,
+} from '@/store';
 
 import { enabledFrontendToolDefinitions } from './tools';
 
@@ -84,17 +88,11 @@ export function useOnSubmit() {
           // Create a new thread with the user's selected agent.
           const thread = await createThread({ agentId, name });
 
-          // Navigate to the new thread, keeping the tools panel open if it
-          // was. This unmounts the home page that started the chat, but the
-          // rest of this callback still runs.
-          navigate({
-            to: '/chat',
-            search: (prev) => ({
-              agentId,
-              threadId: thread.id,
-              showTools: prev.showTools,
-            }),
-          });
+          assignNewChatTools(thread.id);
+
+          // Navigate to the new thread. This unmounts the home page that
+          // started the chat, but the rest of this callback still runs.
+          navigate({ to: '/chat', search: { agentId, threadId: thread.id } });
 
           // Return the new thread id.
           return thread.id;
@@ -111,7 +109,7 @@ export function useOnSubmit() {
       await createRun({
         threadId: tid,
         messages: [msg],
-        tools: enabledFrontendToolDefinitions(),
+        tools: enabledFrontendToolDefinitions(tid),
         context: [], // TODO support client-side context.
       });
     },
@@ -120,6 +118,49 @@ export function useOnSubmit() {
 
   // Return the submit callback.
   return onSubmitPrompt;
+}
+
+/**
+ * A hook for asking a question of the current thread again, with its files.
+ *
+ * @returns A function which starts a new run for the question.
+ */
+export function useAskAgain(): (question: agui.UserMessage) => void {
+  const { thread } = useChatConfig();
+
+  // A failure shows up in the chat and as a toast, so the promise is not used.
+  const { mutate: createRun } = useMutation(createRunMutation);
+
+  return (question) => {
+    if (thread) {
+      createRun({
+        threadId: thread.id,
+        messages: [{ ...question, id: crypto.randomUUID() }],
+        tools: enabledFrontendToolDefinitions(thread.id),
+        context: [],
+      });
+    }
+  };
+}
+
+/**
+ * A hook which returns the current time, updated every second while active.
+ *
+ * @param active - Whether the clock runs.
+ *
+ * @returns The time in epoch milliseconds.
+ */
+export function useNow(active: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    setNow(Date.now());
+    const intervalId = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(intervalId);
+  }, [active]);
+  return now;
 }
 
 /**

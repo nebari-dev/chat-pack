@@ -19,7 +19,6 @@ import { Home, NoAgents } from '@/home';
 const searchSchema = z.object({
   agentId: z.string().optional(),
   browse: z.boolean().optional(),
-  showTools: z.boolean().optional(),
 });
 
 /**
@@ -34,7 +33,7 @@ export const Route = createFileRoute('/_authenticated/')({
  * A react component that renders the home route.
  */
 function RouteComponent(): ReactNode {
-  const { agentId, showTools } = Route.useSearch();
+  const { agentId } = Route.useSearch();
   const agents = useAgents();
   const { pinnedAgents } = usePinnedAgents();
 
@@ -51,7 +50,6 @@ function RouteComponent(): ReactNode {
     thread: null,
     agentId: agent.id,
     detailId: undefined,
-    showTools,
   };
 
   return (

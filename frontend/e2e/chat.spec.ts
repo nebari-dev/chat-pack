@@ -135,4 +135,45 @@ test.describe('chat page', () => {
       await expect(row).toHaveAccessibleName('Solar permits');
     });
   }
+
+  test('switches browser tools on and off for one chat', {
+    tag: '@a11y',
+  }, async ({ page }) => {
+    await mockCreateThread(page);
+    const sent: string[][] = [];
+    await page.route(RUNS_URL, async (route) => {
+      const { tools } = route.request().postDataJSON();
+      sent.push(tools.map((tool: { name: string }) => tool.name));
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: 'data: {"type":"RUN_FINISHED","threadId":"x","runId":"r"}\n\n',
+      });
+    });
+
+    // Pick the tools of a new chat before its first message.
+    await page.goto('/?agentId=data-agent');
+    await page.getByRole('button', { name: '3 tools' }).click();
+    const menu = page.getByRole('dialog', { name: 'Tools for this chat' });
+    await expect(menu.getByText('Always on')).toHaveCount(2);
+    const location = menu.getByRole('switch', { name: 'Use your location' });
+    await expect(location).toBeChecked();
+    await location.press('Space');
+    await menu.getByRole('switch', { name: 'Ask before acting' }).click();
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('textbox', { name: 'Message' }).fill('Hi');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page).toHaveURL(/threadId=thread-1/);
+    await expect.poll(() => sent).toEqual([['request_user_approval']]);
+
+    // The choice stays with that chat, and other chats keep the defaults.
+    await page.goto('/chat?threadId=t1');
+    await page.getByRole('button', { name: '3 tools' }).click();
+    await expect(location).toBeChecked();
+    await location.click();
+    await page.reload();
+    await page.getByRole('button', { name: '2 tools' }).click();
+    await expect(location).not.toBeChecked();
+  });
 });

@@ -21,7 +21,14 @@ import { classifyError, RunError } from '@/lib/errors';
 
 import { notifyError } from '@/lib/notifications';
 
-import { setThreadMarker } from '@/store';
+import {
+  endRun,
+  endStep,
+  forgetToolChoices,
+  setThreadMarker,
+  startRun,
+  startStep,
+} from '@/store';
 
 /**
  * The maximum number of frontend-tool round-trips allowed for a single
@@ -83,7 +90,8 @@ export const deleteThreadsMutation = mutationOptions({
   mutationFn: (ids: readonly string[]) => {
     return api.deleteThreads(ids);
   },
-  onSuccess: (_, __, ___, context) => {
+  onSuccess: (_, ids, ___, context) => {
+    forgetToolChoices(ids);
     context.client.invalidateQueries({ queryKey: ['threads'] });
   },
   onError: console.error.bind(console),
@@ -99,28 +107,6 @@ export const threadMessagesQuery = (id: string | undefined) => {
     staleTime: 1000 * 60 * 5, // 5min
   });
 };
-
-/**
- * A query for reading the inline error state for a thread.
- *
- * The value is the user-facing message of the most recent failed run, or
- * `null` when there is no error. It is written by `createRunMutation` and
- * rendered inline in the chat thread.
- */
-export const threadErrorQuery = (id: string | undefined) => {
-  return queryOptions({
-    queryKey: ['thread', 'error', id],
-    queryFn: (): string | null => null,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-};
-
-/**
- * Compute the inline-error query key for a thread.
- */
-function threadErrorKey(threadId: string): readonly unknown[] {
-  return ['thread', 'error', threadId];
-}
 
 /**
  * The number of milliseconds without any stream event after which an
@@ -202,8 +188,9 @@ export const createRunMutation = mutationOptions({
     // Create the query key for the thread messages.
     const queryKey = ['thread', 'messages', options.threadId];
 
-    // Clear any stale inline error for this thread before submitting.
-    context.client.setQueryData(threadErrorKey(options.threadId), null);
+    // Record the run against the message it answers.
+    const messageId = options.messages[0].id;
+    startRun(messageId);
 
     // Create and register an abort controller for this run so it can be
     // cancelled (e.g. via a Stop button) while its stream is consumed. The
@@ -220,12 +207,20 @@ export const createRunMutation = mutationOptions({
       // until the agent finishes without an outstanding frontend tool call.
       for (let round = 0; ; round++) {
         // Execute the run and process its event stream.
-        await Private.runOnce(
+        const error = await Private.runOnce(
           runOptions,
           queryKey,
           context.client,
           controller.signal,
         );
+
+        // A backend error ends the stream normally. The run is over, so do
+        // not resolve its remaining tool calls.
+        if (error) {
+          endRun(messageId, 'failed', error);
+          setThreadMarker(options.threadId, 'failed');
+          return;
+        }
 
         // Find any frontend tool calls the agent made that are still missing
         // a result.
@@ -249,14 +244,18 @@ export const createRunMutation = mutationOptions({
         // Execute the pending tools in the browser and build the result
         // messages for the follow-up run.
         const toolMessages: api.ThreadMessages = await Promise.all(
-          pending.map(async (tc) => ({
-            role: 'tool' as const,
-            id: crypto.randomUUID(),
-            toolCallId: tc.id,
-            content: await runFrontendTool(tc.name, tc.arguments, {
+          pending.map(async (tc) => {
+            const content = await runFrontendTool(tc.name, tc.arguments, {
               threadId: options.threadId,
-            }),
-          })),
+            });
+            endStep(tc.id);
+            return {
+              role: 'tool' as const,
+              id: crypto.randomUUID(),
+              toolCallId: tc.id,
+              content,
+            };
+          }),
         );
 
         // Submit the tool results as a follow-up run, re-advertising the
@@ -269,20 +268,19 @@ export const createRunMutation = mutationOptions({
         };
       }
 
-      // Mark the result for the user to find. A backend error ends the
-      // stream normally, so it is read back from the inline error state.
-      const error = context.client.getQueryData(
-        threadErrorKey(options.threadId),
-      );
-      setThreadMarker(options.threadId, error ? 'failed' : 'unread');
+      // Mark the result for the user to find.
+      endRun(messageId, 'done');
+      setThreadMarker(options.threadId, 'unread');
     } catch (error) {
       // A user-initiated cancel aborts the fetch, which surfaces here as an
       // abort error. Swallow it so it is not reported as a failure — the
       // partial turn already in the cache stays visible. Any other error
       // propagates to `onError`.
       if (controller.signal.aborted) {
+        endRun(messageId, 'stopped');
         return;
       }
+      endRun(messageId, 'failed', classifyError(error).message);
       throw error;
     } finally {
       // Deregister the controller (only if it is still the active one) and
@@ -293,13 +291,8 @@ export const createRunMutation = mutationOptions({
       context.client.setQueryData(threadStalledKey(options.threadId), false);
     }
   },
-  onError: (error, options, _onMutateResult, context) => {
-    // The mutation cache already surfaces the toast; record the failure as
-    // inline thread state so it is visible in the chat output as well.
-    context.client.setQueryData(
-      threadErrorKey(options.threadId),
-      classifyError(error).message,
-    );
+  onError: (_error, options) => {
+    // The mutation cache already surfaces the toast.
     setThreadMarker(options.threadId, 'failed');
   },
   onSettled: (_data, _error, _options, _onMutateResult, context) => {
@@ -343,7 +336,7 @@ namespace Private {
    *
    * This optimistically appends the run's input messages, then folds each
    * streamed ag-ui event into the cached thread messages. Backend run errors
-   * are surfaced as a toast and as inline thread error state.
+   * are surfaced as a toast.
    *
    * @param runOptions - The options for the run to execute.
    *
@@ -352,13 +345,15 @@ namespace Private {
    * @param client - The query client used to read and write the cache.
    *
    * @param signal - The abort signal used to cancel the run.
+   *
+   * @returns The user-facing message if the backend reported an error.
    */
   export async function runOnce(
     runOptions: api.createRun.Options,
     queryKey: readonly unknown[],
     client: QueryClient,
     signal?: AbortSignal,
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     // Optimistically update the query cache with the new messages.
     client.setQueryData<api.ThreadMessages>(queryKey, (prev) => [
       ...(prev ?? []),
@@ -380,6 +375,9 @@ namespace Private {
     // Create the event stream for the run.
     const stream = api.createRun(runOptions, signal);
 
+    // The user-facing message for an error reported by the backend.
+    let errorMessage: string | undefined;
+
     try {
       // Arm the watchdog before the first event arrives.
       armStallTimer();
@@ -392,17 +390,16 @@ namespace Private {
         armStallTimer();
 
         // A backend run error arrives as a successful stream of a failure
-        // event. Surface it as a toast and as inline thread state, since the
-        // mutation itself does not reject in this case.
+        // event. Surface it as a toast, since the mutation itself does not
+        // reject in this case.
         if (evt.type === agui.EventType.RUN_ERROR) {
           const error = new RunError(evt.message);
           notifyError(error);
-          client.setQueryData(
-            threadErrorKey(runOptions.threadId),
-            classifyError(error).message,
-          );
+          errorMessage = classifyError(error).message;
           continue;
         }
+
+        recordStepTime(evt);
 
         client.setQueryData<api.ThreadMessages>(
           queryKey,
@@ -414,6 +411,24 @@ namespace Private {
     } finally {
       // Disarm the watchdog once the stream has ended (or thrown).
       clearTimeout(stallTimer);
+    }
+    return errorMessage;
+  }
+
+  /**
+   * Record when the tool call of an event starts or finishes.
+   */
+  function recordStepTime(evt: agui.AGUIEvent): void {
+    switch (evt.type) {
+      // The end event means the arguments are complete and the tool runs now,
+      // so it restarts the clock. Not every backend sends one.
+      case agui.EventType.TOOL_CALL_START:
+      case agui.EventType.TOOL_CALL_END:
+        startStep(evt.toolCallId);
+        break;
+      case agui.EventType.TOOL_CALL_RESULT:
+        endStep(evt.toolCallId);
+        break;
     }
   }
 
@@ -586,10 +601,13 @@ namespace Private {
       function: { name: evt.toolCallName, arguments: '' },
     } as const;
 
-    // Find the best message to associate with the tool call.
+    // Find the best message to associate with the tool call. Without a parent
+    // id, do not look past the user's message into an earlier answer.
     const msg = pid
       ? draft.findLast((m) => m.id === pid)
-      : draft.findLast((m) => m.role === 'assistant');
+      : draft
+          .slice(draft.findLastIndex((m) => m.role === 'user') + 1)
+          .findLast((m) => m.role === 'assistant');
 
     // It's an error if a parent id was specified but not found.
     //

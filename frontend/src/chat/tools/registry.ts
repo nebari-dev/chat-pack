@@ -5,7 +5,7 @@ import type * as agui from '@ag-ui/core';
 
 import { getDefaultStore, useAtomValue } from 'jotai';
 
-import { disabledToolsAtom } from '@/store';
+import { getToolChoices, type ToolChoices, toolChoicesAtom } from '@/store';
 
 import { getCurrentLocationTool } from './getcurrentlocation';
 import { requestApprovalTool } from './requestapproval';
@@ -81,58 +81,28 @@ export async function runFrontendTool(
 }
 
 /**
- * The default Jotai store, used to read and write the atom outside React.
+ * Determine whether the agent may use a frontend tool.
  */
-const store = getDefaultStore();
-
-// Seed the disabled set with the tools that opt out of being enabled by
-// default. This runs once when the registry module is first evaluated.
-store.set(
-  disabledToolsAtom,
-  new Set(
-    FRONTEND_TOOLS.filter((tool) => tool.defaultEnabled === false).map(
-      (tool) => tool.definition.name,
-    ),
-  ),
-);
-
-/**
- * Enable or disable a frontend tool, broadcasting the change to subscribers.
- *
- * @param name - The advertised name of the tool.
- *
- * @param enabled - `true` to enable the tool, `false` to disable it.
- */
-export function setToolEnabled(name: string, enabled: boolean): void {
-  const disabled = store.get(disabledToolsAtom);
-
-  // Bail if the tool is already in the requested state.
-  if (enabled === !disabled.has(name)) {
-    return;
-  }
-
-  const next = new Set(disabled);
-  if (enabled) {
-    next.delete(name);
-  } else {
-    next.add(name);
-  }
-  store.set(disabledToolsAtom, next);
+function isToolEnabled(tool: FrontendTool, choices: ToolChoices): boolean {
+  return choices[tool.definition.name] ?? tool.defaultEnabled ?? true;
 }
 
 /**
- * Get the ag-ui tool definitions for the currently enabled frontend tools.
+ * Get the ag-ui tool definitions for the enabled frontend tools of a chat.
  *
  * This is what should be advertised to the agent in a run, so disabled tools
  * are never offered.
  *
+ * @param threadId - The id of the chat.
+ *
  * @returns The list of enabled tool definitions for the `RunAgentInput`.
  */
-export function enabledFrontendToolDefinitions(): agui.Tool[] {
-  const disabled = store.get(disabledToolsAtom);
-  return FRONTEND_TOOLS.filter(
-    (tool) => !disabled.has(tool.definition.name),
-  ).map((tool) => tool.definition);
+export function enabledFrontendToolDefinitions(threadId: string): agui.Tool[] {
+  const stored = getDefaultStore().get(toolChoicesAtom);
+  const choices = getToolChoices(stored, threadId);
+  return FRONTEND_TOOLS.filter((tool) => isToolEnabled(tool, choices)).map(
+    (tool) => tool.definition,
+  );
 }
 
 /**
@@ -151,16 +121,18 @@ export type FrontendToolState = {
 };
 
 /**
- * A hook returning every registered frontend tool with its enabled state.
+ * A hook returning every registered frontend tool with its state in a chat.
  *
- * The component re-renders whenever any tool is toggled.
+ * @param threadId - The id of the chat, or `undefined` for a new one.
  *
  * @returns The frontend tools paired with their current enablement.
  */
-export function useFrontendToolStates(): FrontendToolState[] {
-  const disabled = useAtomValue(disabledToolsAtom);
+export function useFrontendToolStates(
+  threadId: string | undefined,
+): FrontendToolState[] {
+  const choices = getToolChoices(useAtomValue(toolChoicesAtom), threadId);
   return FRONTEND_TOOLS.map((tool) => ({
     tool,
-    enabled: !disabled.has(tool.definition.name),
+    enabled: isToolEnabled(tool, choices),
   }));
 }

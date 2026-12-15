@@ -24,7 +24,7 @@ Everything a deployment cares about converges on two files: the backend's **Ravn
 
 | Component | What it is | Image / chart |
 | --- | --- | --- |
-| `frontend/` | React 19 + Vite chat UI — threads, history, markdown/LaTeX rendering, charts, maps, file attachments, a client-side tools panel, and light/dark theming. Authenticates with `keycloak-js`. | `quay.io/nebari/nebari-chat-frontend` |
+| `frontend/` | React 19 + Vite chat UI — threads, history, markdown/LaTeX rendering, charts, maps, file attachments, a client-side tools menu, and light/dark theming. Authenticates with `keycloak-js`. | `quay.io/nebari/nebari-chat-frontend` |
 | `backend/` | The `ravnar-nebari-chat` Python package: a Keycloak authenticator, demo agent factories, and the database/visualization tools they use. | `quay.io/nebari/nebari-chat-backend` |
 | `helm/nebari-chat/` | Umbrella chart that deploys the frontend and pulls in the upstream [`ravnar`](https://github.com/nebari-dev/ravnar) chart for the backend, emitting a `NebariApp` for each. | `oci://quay.io/nebari/charts/nebari-chat` |
 

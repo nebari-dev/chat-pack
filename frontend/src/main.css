@@ -380,6 +380,15 @@ body {
 }
 
 .ot-NebariChat-markdown {
+  /* The parent spaces the blocks of an answer, so drop the outer margins. */
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
   h1 {
     margin: 0 0 2rem 0;
     font-weight: 800;

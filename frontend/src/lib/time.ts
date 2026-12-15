@@ -74,3 +74,20 @@ export function getGreeting(now: Date): string {
   }
   return hour < 18 ? 'Good afternoon' : 'Good evening';
 }
+
+/**
+ * Format how long something took, such as "14s" or "1m 5s".
+ *
+ * @param ms - The duration in milliseconds.
+ *
+ * @param precise - Whether to show tenths of a second under ten seconds.
+ */
+export function formatDuration(ms: number, precise = false): string {
+  const seconds = Math.max(0, ms) / 1000;
+  if (precise && seconds < 9.95) {
+    return `${seconds.toFixed(1)}s`;
+  }
+  const total = Math.round(seconds);
+  const minutes = Math.floor(total / 60);
+  return minutes > 0 ? `${minutes}m ${total % 60}s` : `${total}s`;
+}
