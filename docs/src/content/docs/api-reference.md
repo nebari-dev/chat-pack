@@ -78,7 +78,7 @@ A `Thread` is `{ id, name?, agentId, createdAt, runs: [{ id, threadId, parentRun
 
 The response is `text/event-stream`. Each event's `data` is a JSON AG-UI event —
 `RunStarted`, `TextMessageStart` / `TextMessageContent` / `TextMessageEnd`, tool-call events,
-`ActivitySnapshot` (how charts and maps arrive — see [Tools](/tools/#how-visualizations-reach-the-ui)),
+`ActivitySnapshot` (how charts, maps, and generated images arrive — see [Tools](/tools/#how-visualizations-reach-the-ui)),
 and `RunFinished`. The frontend skips any single event that fails to parse or validate rather
 than dropping the stream, and aborting the request cancels the run.
 

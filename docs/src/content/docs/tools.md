@@ -43,6 +43,34 @@ an ag-ui `ActivitySnapshotEvent` with a content type the frontend knows how to r
 Charts and maps use the theme colors. The frontend removes the colors an agent sets in a chart
 (except transparent ones), so charts follow dark mode and your [branding](/branding/).
 
+### Images
+
+The chat shows PNG, JPEG, WebP, and GIF images that an agent produces, each with a download link.
+
+**Images from a tool** work with every pydantic-ai agent and need no setup. Return the image from the
+tool, alone or inside a list or dictionary:
+
+```python
+from pydantic_ai import BinaryContent
+
+
+@agent.tool_plain
+async def plot_sales() -> BinaryContent:
+    """Plot sales by month."""
+    return BinaryContent(render_png(), media_type="image/png")
+```
+
+**Images from a model** need the agent to use `ravnar_nebari_chat.ChatAgent` and a provider for which
+pydantic-ai returns images, such as Google or OpenAI Responses. pydantic-ai does not return them for
+OpenRouter chat models. Set `output_type=[str, BinaryImage]` on the `pydantic_ai.Agent`, or
+pydantic-ai rejects a reply that has an image and no text.
+
+Images are saved in the chat history in the database, and are sent to the model again with each new
+message. Keep them small. `ChatAgent` does not show or save a generated image over 10 MB, which you can
+change with `max_image_bytes`. That limit does not cover images from tools.
+
+### Adding a visualization type
+
 To add a new visualization type, emit an `ActivitySnapshotEvent` with your own content type from
 the backend and add a case for it in `frontend/src/chat/activitymessage.tsx`.
 
