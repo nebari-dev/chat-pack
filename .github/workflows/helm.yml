@@ -12,6 +12,10 @@ concurrency:
   group: helm-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   metadata:
     runs-on: ubuntu-latest
@@ -41,6 +45,8 @@ jobs:
   helm:
     needs: metadata
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.registry.outputs.publish }}
     strategy:
       matrix: ${{ fromJson(needs.metadata.outputs.matrix-json) }}
       fail-fast: false
@@ -98,3 +104,51 @@ jobs:
       - name: Push helm chart
         if: steps.registry.outputs.publish == 'true'
         run: helm push nebari-chat-*.tgz oci://quay.io/nebari/charts
+
+  comment:
+    needs: helm
+    # Fork and Dependabot PRs build without registry credentials, so they publish no tags to announce.
+    if: github.event_name == 'pull_request' && needs.helm.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Compute workflow metadata
+        id: workflow-metadata
+        uses: ./.github/actions/workflow-metadata
+
+      - name: Build comment
+        id: comment
+        shell: bash
+        env:
+          CHART_JSON: ${{ steps.workflow-metadata.outputs.chart-version-json }}
+        run: |
+          STABLE_TAG=$(echo "${CHART_JSON}" | jq --raw-output '."stable-tag"')
+          TAG_LIST=$(echo "${CHART_JSON}" | jq --raw-output '.tags | map("`" + . + "`") | join(", ")')
+
+          CHART=oci://quay.io/nebari/charts/nebari-chat
+
+          {
+            echo "## Helm chart"
+            echo
+            echo "Built from ${{ github.event.pull_request.head.sha }}."
+            echo
+            echo "| Chart | Versions |"
+            echo "| --- | --- |"
+            echo "| \`${CHART}\` | ${TAG_LIST} |"
+            echo
+            echo '```sh'
+            echo "helm install chat ${CHART} --version ${STABLE_TAG}"
+            echo '```'
+          } > comment.md
+
+      - name: Post comment
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          header: helm-tags
+          path: comment.md

@@ -135,6 +135,26 @@ helm show chart oci://quay.io/nebari/charts/nebari-chat --version 0.0.27 | \
 
 Check `appVersion` in that output rather than assuming — it is the fastest way to catch an ordering mistake, and it is visible before anyone deploys the chart.
 
+## Available tags
+
+Every build publishes a set of tags that depends on what triggered it. `<base>` is the next version computed from the most recent tag (e.g. `1.2.4`); `<semver>` is the version of the release tag without the leading `v` (e.g. `1.2.3`); `<pr>` is the PR number; `<commit>` is the short commit SHA.
+
+Docker images (`quay.io/nebari/nebari-chat-backend` and `quay.io/nebari/nebari-chat-frontend`):
+
+| Trigger | Tags |
+| --- | --- |
+| Release (`v$SEMVER`) | `<semver>`, `latest` |
+| Push to `main` | `<base>-main`, `main` |
+| Pull request | `<base>-pr.<pr>.<commit>`, `<base>-pr.<pr>`, `pr.<pr>` |
+
+Helm chart (`oci://quay.io/nebari/charts/nebari-chat`):
+
+| Trigger | Tags |
+| --- | --- |
+| Release (`chart/v$SEMVER`) | `<semver>` |
+| Push to `main` | `<base>-main` |
+| Pull request | `<base>-pr.<pr>.<commit>`, `<base>-pr.<pr>` |
+
 ## License
 
 Apache 2.0 — see [LICENSE](LICENSE).
