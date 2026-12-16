@@ -9,6 +9,8 @@ import { EChartRenderer } from '@/components/charts/echartrenderer';
 
 import { LeafletRenderer } from '@/components/maps/leafletrenderer';
 
+import { AnswerImage, ImageNotice } from './answerimage';
+
 /**
  * A react component that renders an ag-ui `ActivityMessage`.
  */
@@ -36,6 +38,16 @@ export function ActivityMessage(props: ActivityMessage.Props): ReactNode {
           center={message.content.center}
           features={message.content.features}
         />
+      );
+      break;
+    case 'pydantic_ai_file':
+      content = <AnswerImage src={message.content.url} alt="Generated image" />;
+      break;
+    case 'application/json+image-error':
+      content = (
+        <ImageNotice>
+          The agent made an image that is too large to show.
+        </ImageNotice>
       );
       break;
     default:

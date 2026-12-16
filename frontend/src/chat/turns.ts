@@ -9,6 +9,9 @@ import type * as api from '@/api';
 
 import type { RunOutcome } from '@/store';
 
+import { readToolOutput } from './images';
+import { getToolStepLabel } from './toollabels';
+
 /**
  * A tool call made while answering.
  */
@@ -23,7 +26,8 @@ export type ToolStep = {
   readonly args: string;
 
   /**
-   * The result, or `undefined` when the call has not finished.
+   * The result, or `undefined` when the call has not finished. Images are
+   * left out, since the answer shows them.
    */
   readonly result: string | undefined;
 
@@ -48,6 +52,24 @@ export type ReasoningStep = {
 export type Step = ToolStep | ReasoningStep;
 
 /**
+ * An image returned by a tool.
+ */
+export type ToolImage = {
+  readonly role: 'image';
+  readonly id: string;
+  readonly src: string;
+  readonly alt: string;
+};
+
+/**
+ * One piece of an answer.
+ */
+export type AnswerItem =
+  | agui.AssistantMessage
+  | agui.ActivityMessage
+  | ToolImage;
+
+/**
  * A user message and everything the agent did to answer it.
  */
 export type Turn = {
@@ -67,9 +89,9 @@ export type Turn = {
   readonly steps: readonly Step[];
 
   /**
-   * The text, charts, and maps of the answer, in order.
+   * The text, charts, maps, and images of the answer, in order.
    */
-  readonly answer: readonly (agui.AssistantMessage | agui.ActivityMessage)[];
+  readonly answer: readonly AnswerItem[];
 
   /**
    * The id of the last message, which is the one streaming during a run.
@@ -123,7 +145,7 @@ function buildTurn(
   const lastMessageId = group.at(-1)!.id;
   let question: agui.UserMessage | undefined;
   const steps: Step[] = [];
-  const answer: (agui.AssistantMessage | agui.ActivityMessage)[] = [];
+  const answer: AnswerItem[] = [];
 
   for (const msg of group) {
     switch (msg.role) {
@@ -145,13 +167,22 @@ function buildTurn(
         }
         for (const { id, function: call } of msg.toolCalls ?? []) {
           const result = results.get(id);
+          const output = result && readToolOutput(result);
           steps.push({
             kind: 'tool',
             id,
             name: call.name,
             args: call.arguments,
-            result: result && contentToText(result.content),
+            result: output?.text,
             error: result?.error,
+          });
+          output?.images.forEach((src, index) => {
+            answer.push({
+              role: 'image',
+              id: `${id}-image-${index}`,
+              src,
+              alt: `Image from “${getToolStepLabel(call.name)}”`,
+            });
           });
         }
         break;

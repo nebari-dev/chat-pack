@@ -57,7 +57,7 @@ https://chat-api.example.com    # the Ravnar API
 
 The demo agent factories in this package are starting points, not the product. An agent is any
 object Ravnar can construct from a dotted path plus params — usually a
-[pydantic-ai](https://ai.pydantic.dev/) `Agent` wrapped by `PydanticAiAgentWrapper`. Point the
+[pydantic-ai](https://ai.pydantic.dev/) `Agent` wrapped by `ChatAgent`. Point the
 config at your own factory (baked into the image, or mounted as a plugin under
 `RAVNARPATH`), and it appears in the UI's agent picker with no frontend change at all. See
 [Agents & models](/agents/).

@@ -49,7 +49,7 @@ agents:
     enabled: true
   static:
     claude:                                     # the agent id used in URLs and the API
-      cls_or_fn: ravnar.agents.PydanticAiAgentWrapper
+      cls_or_fn: ravnar_nebari_chat.ChatAgent
       params:
         agent:
           cls_or_fn: pydantic_ai.Agent
@@ -76,6 +76,9 @@ agents:
 
 - **`cls_or_fn`** may be a class *or* a factory function — anything importable that returns a
   Ravnar `Agent`. That is the seam your own agents plug into.
+- **`ravnar_nebari_chat.ChatAgent`** is Ravnar's `PydanticAiAgentWrapper` plus support for images the
+  model generates. It takes the same params, so an existing agent only needs the new `cls_or_fn`. See
+  [Images](/tools/#images).
 - **`{{ VAR }}`** placeholders are resolved from the backend process environment, so secrets stay
   out of the config. Under Helm they must be escaped — see
   [Install](/getting-started/#install).
@@ -145,10 +148,10 @@ factories follow this shape:
 ```python
 # my_agents/support.py
 from pydantic_ai import Agent
-from ravnar.agents import PydanticAiAgentWrapper
+from ravnar_nebari_chat import ChatAgent
 
 
-def make_support_agent(agent: Agent, *, docs_url: str) -> PydanticAiAgentWrapper:
+def make_support_agent(agent: Agent, *, docs_url: str) -> ChatAgent:
     if agent.name is None:
         agent.name = "Support Agent"
 
@@ -161,7 +164,7 @@ def make_support_agent(agent: Agent, *, docs_url: str) -> PydanticAiAgentWrapper
         """Look up a support ticket by id."""
         ...
 
-    return PydanticAiAgentWrapper(agent)
+    return ChatAgent(agent)
 ```
 
 Reference it by dotted path:

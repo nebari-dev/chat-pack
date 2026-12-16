@@ -2,10 +2,11 @@ import pydantic_ai
 
 # ravnar takes quick prompts but does not export their type.
 from _ravnar.schema import QuickPrompt
-from ravnar.agents import PydanticAiAgentWrapper
+
+from ravnar_nebari_chat._chat_agent import ChatAgent
 
 
-class DataAgent(PydanticAiAgentWrapper):
+class DataAgent(ChatAgent):
     """An agent that the UI labels as a data agent."""
 
     def __init__(self, agent: pydantic_ai.Agent, *, description: str, prompts: dict[str, str]) -> None:

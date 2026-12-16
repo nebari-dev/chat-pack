@@ -78,7 +78,7 @@ config:
     agents:
       static:
         claude:
-          cls_or_fn: ravnar.agents.PydanticAiAgentWrapper
+          cls_or_fn: ravnar_nebari_chat.ChatAgent
           params:
             agent:
               cls_or_fn: pydantic_ai.Agent
