@@ -36,6 +36,20 @@ export function getAgentCategory(
 }
 
 /**
+ * Get the effort levels a user can pick for the model of an agent.
+ *
+ * @returns The levels from lowest to highest, or none if it has no setting.
+ */
+export function getAgentEffortLevels(
+  agent: api.AgentConfig,
+): readonly string[] {
+  const levels: unknown = agent.capabilities.custom?.effortLevels;
+  return Array.isArray(levels)
+    ? levels.filter((level) => typeof level === 'string' && level !== '')
+    : [];
+}
+
+/**
  * Format a tool count for display.
  */
 export function formatToolCount(count: number): string {

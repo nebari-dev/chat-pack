@@ -3,6 +3,7 @@
 |----------------------------------------------------------------------------*/
 export * from './approvals';
 export * from './columns';
+export * from './efforts';
 export * from './markers';
 export * from './pins';
 export * from './runs';

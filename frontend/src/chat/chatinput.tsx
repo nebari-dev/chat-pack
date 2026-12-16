@@ -43,6 +43,8 @@ import { AgentLock } from './agentlock';
 
 import { AgentPicker } from './agentpicker';
 
+import { EffortMenu } from './effortmenu';
+
 import { useIsRunning, useOnSubmit } from './hooks';
 
 import { ToolsMenu } from './toolsmenu';
@@ -429,6 +431,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
             {agentControl}
             {uploadsAllowed && attachControl}
             <ToolsMenu composerRef={groupRef} />
+            <EffortMenu />
             <span className="grow" />
             {sendButton}
           </InputGroupAddon>

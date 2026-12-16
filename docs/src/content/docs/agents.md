@@ -77,8 +77,8 @@ agents:
 - **`cls_or_fn`** may be a class *or* a factory function — anything importable that returns a
   Ravnar `Agent`. That is the seam your own agents plug into.
 - **`ravnar_nebari_chat.ChatAgent`** is Ravnar's `PydanticAiAgentWrapper` plus support for images the
-  model generates. It takes the same params, so an existing agent only needs the new `cls_or_fn`. See
-  [Images](/tools/#images).
+  model generates and a [model effort](#model-effort) menu. It takes the same params, so an existing
+  agent only needs the new `cls_or_fn`. See [Images](/tools/#images).
 - **`{{ VAR }}`** placeholders are resolved from the backend process environment, so secrets stay
   out of the config. Under Helm they must be escaped — see
   [Install](/getting-started/#install).
@@ -103,6 +103,31 @@ agents:
 At least one static agent must be configured, or `agents.dynamic.enabled` must be `true`;
 otherwise the server refuses to start. With neither set, Ravnar falls back to a single `default`
 placeholder agent that only replies with a canned message.
+
+## Model effort
+
+With `ravnar_nebari_chat.ChatAgent`, users can pick how much the model thinks from the **Effort** menu
+in the message box. The choice applies from the next message, can change at any point in a chat, and is
+saved in the browser for that chat. **Default** leaves the agent's own settings alone.
+
+The menu offers `low`, `medium`, `high`, and `max` if pydantic-ai reports that the model supports
+thinking. It reports that for every OpenRouter model, including ones that do not think. Set
+`effort_levels` to choose the levels, or to an empty list to hide the menu:
+
+```yaml
+      cls_or_fn: ravnar_nebari_chat.ChatAgent
+      params:
+        effort_levels: [low, medium, high]      # or [] to hide the menu
+        agent:
+          ...
+```
+
+The levels are `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`. Providers do not all tell them
+apart: for OpenRouter, pydantic-ai sends `minimal` as `low` and `xhigh` as `high`.
+
+To set the default effort for an agent, use `model_settings: { thinking: low }` on the
+`pydantic_ai.Agent`. Do not use a provider setting such as `openai_reasoning_effort`, which overrides
+what the user picks.
 
 ## The demo agent factories
 
