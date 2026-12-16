@@ -137,7 +137,7 @@ Check `appVersion` in that output rather than assuming — it is the fastest way
 
 ## Available tags
 
-Every build publishes a set of tags that depends on what triggered it. `<base>` is the next version computed from the most recent tag (e.g. `v1.2.4`); `<semver>` is the version of the release tag (e.g. `v1.2.3`); `<pr>` is the PR number; `<commit>` is the short commit SHA.
+Every build publishes a set of tags that depends on what triggered it. `<base>` is the next version computed from the most recent tag (e.g. `1.2.4`); `<semver>` is the version of the release tag without the leading `v` (e.g. `1.2.3`); `<pr>` is the PR number; `<commit>` is the short commit SHA.
 
 Docker images (`quay.io/nebari/nebari-chat-backend` and `quay.io/nebari/nebari-chat-frontend`):
 

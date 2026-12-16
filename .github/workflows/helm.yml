@@ -45,6 +45,8 @@ jobs:
   helm:
     needs: metadata
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.registry.outputs.publish }}
     strategy:
       matrix: ${{ fromJson(needs.metadata.outputs.matrix-json) }}
       fail-fast: false
@@ -105,13 +107,13 @@ jobs:
 
   comment:
     needs: helm
-    # Comments require a write token, which fork PRs don't get, so skip them there.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Fork and Dependabot PRs build without registry credentials, so they publish no tags to announce.
+    if: github.event_name == 'pull_request' && needs.helm.outputs.publish == 'true'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
@@ -146,7 +148,7 @@ jobs:
           } > comment.md
 
       - name: Post comment
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
         with:
           header: helm-tags
           path: comment.md
