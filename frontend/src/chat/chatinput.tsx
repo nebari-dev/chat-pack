@@ -11,7 +11,7 @@ import type {
   RefObject,
 } from 'react';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { getAgentName } from '@/agents';
 
@@ -55,6 +55,10 @@ type ChatInputProps = {
   readonly textAreaRef: RefObject<HTMLTextAreaElement | null>;
 };
 
+// The `accept` value used for agents that accept generic document uploads,
+// and for agents that don't advertise any multimodal input capabilities.
+const DOCUMENT_ACCEPT = '.txt,.csv,.md';
+
 /**
  * A react component that renders the chat input box.
  *
@@ -77,6 +81,37 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   const { agentId, thread } = useChatConfig();
   const agent = agents.find((a) => a.id === agentId);
   const agentName = agent ? getAgentName(agent) : agentId;
+
+  // Resolve the file-upload behavior from the agent's advertised AG-UI
+  // multimodal input capabilities: build the picker's `accept` value and
+  // decide whether to offer uploads at all.
+  const { uploadsAllowed, accept } = useMemo(() => {
+    const input = agent?.capabilities?.multimodal?.input;
+
+    // If the agent didn't advertise any input modalities, preserve the
+    // historical behavior: allow document uploads.
+    if (input === undefined) {
+      return { uploadsAllowed: true, accept: DOCUMENT_ACCEPT };
+    }
+
+    // Otherwise build the `accept` value from the enabled modalities.
+    const accepts: string[] = [];
+    if (input.image) {
+      accepts.push('image/*');
+    }
+    if (input.audio) {
+      accepts.push('audio/*');
+    }
+    if (input.video) {
+      accepts.push('video/*');
+    }
+    if (input.file) {
+      accepts.push(DOCUMENT_ACCEPT);
+    }
+
+    // Uploads are allowed only if at least one modality is enabled.
+    return { uploadsAllowed: accepts.length > 0, accept: accepts.join(',') };
+  }, [agent]);
 
   // Check file-related permissions.
   const canAttachFiles = useHasPermissions(['files:read', 'files:write']);
@@ -162,8 +197,18 @@ export function ChatInput(props: ChatInputProps): ReactNode {
         // well-factored. Could be better...
         const fics: readonly api.FileInputContent[] = await Promise.all(
           inputFiles.map(async ({ file }) => {
+            // Derive the content discriminator from the file's MIME type so
+            // images, audio, and video are labeled as the correct modality,
+            // falling back to "document" for everything else.
+            const type = file.type.startsWith('image/')
+              ? 'image'
+              : file.type.startsWith('audio/')
+                ? 'audio'
+                : file.type.startsWith('video/')
+                  ? 'video'
+                  : 'document';
             return {
-              type: 'document',
+              type,
               source: {
                 type: 'data',
                 mimeType: file.type,
@@ -353,14 +398,16 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   // fill is a `dark:` class, so only a `dark:` class can replace it.
   return (
     <div className="w-full">
-      <input
-        ref={inputRef}
-        onChange={handleInputChange}
-        className="hidden"
-        type="file"
-        multiple
-        accept=".txt,.csv,.md"
-      />
+      {uploadsAllowed && (
+        <input
+          ref={inputRef}
+          onChange={handleInputChange}
+          className="hidden"
+          type="file"
+          multiple
+          accept={accept}
+        />
+      )}
       <form ref={formRef} onSubmit={handleSubmit}>
         <InputGroup
           ref={groupRef}
@@ -384,7 +431,7 @@ export function ChatInput(props: ChatInputProps): ReactNode {
           {fileRow}
           <InputGroupAddon align="block-end" className="px-3 pt-0 pb-3">
             {agentControl}
-            {attachControl}
+            {uploadsAllowed && attachControl}
             <ToolsMenu composerRef={groupRef} />
             <span className="grow" />
             {sendButton}
