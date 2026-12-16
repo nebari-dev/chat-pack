@@ -7,6 +7,10 @@ import type { ReactNode } from 'react';
 
 import { useEffect, useRef } from 'react';
 
+import { useAppliedDarkMode } from '@/hooks/use-applied-dark-mode';
+
+import { readColor } from '@/lib/color';
+
 import 'leaflet/dist/leaflet.css';
 
 /**
@@ -30,6 +34,9 @@ const UPDATE_THROTTLE_MS = 200;
 export function LeafletRenderer(props: LeafletRenderer.Props): ReactNode {
   // Extract the props.
   const { center, features, className } = props;
+
+  // Fetch the color mode, which the feature color depends on.
+  const isDarkMode = useAppliedDarkMode();
 
   // Create the ref to hold the leaflet node.
   const ref = useRef<HTMLDivElement>(null);
@@ -81,8 +88,8 @@ export function LeafletRenderer(props: LeafletRenderer.Props): ReactNode {
     };
   }, []);
 
-  // Rebuild only the feature layer when the data changes, throttled so a burst
-  // of streamed updates does not rebuild on every delta.
+  // Rebuild only the feature layer when the data or color mode changes,
+  // throttled so a burst of streamed updates does not rebuild on every delta.
   useEffect(() => {
     const map = mapRef.current;
     const renderer = rendererRef.current;
@@ -100,9 +107,13 @@ export function LeafletRenderer(props: LeafletRenderer.Props): ReactNode {
         layerRef.current = null;
       }
 
+      // Leaflet draws features in its own blue unless given a color.
+      const color = readColor('--primary');
+
       // Draw the GeoJSON features, rendering points as lightweight canvas
       // circle markers batched onto the shared renderer.
       const layer = L.geoJSON(features, {
+        style: { color },
         pointToLayer: (_feature, latlng) =>
           L.circleMarker(latlng, {
             renderer,
@@ -129,7 +140,7 @@ export function LeafletRenderer(props: LeafletRenderer.Props): ReactNode {
     return () => {
       clearTimeout(timeoutId);
     };
-  }, [features]);
+  }, [features, isDarkMode]);
 
   // Return the rendered component.
   return <div ref={ref} className={className} />;
