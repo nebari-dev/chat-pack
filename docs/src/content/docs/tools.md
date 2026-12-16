@@ -40,6 +40,9 @@ an ag-ui `ActivitySnapshotEvent` with a content type the frontend knows how to r
 | `application/json+echart` | [ECharts](https://echarts.apache.org/) in `components/charts/echartrenderer.tsx` |
 | `application/json+leaflet` | [Leaflet](https://leafletjs.com/) in `components/maps/leafletrenderer.tsx` |
 
+Charts and maps use the theme colors. The frontend removes the colors an agent sets in a chart
+(except transparent ones), so charts follow dark mode and your [branding](/branding/).
+
 To add a new visualization type, emit an `ActivitySnapshotEvent` with your own content type from
 the backend and add a case for it in `frontend/src/chat/activitymessage.tsx`.
 

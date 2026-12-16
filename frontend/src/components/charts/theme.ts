@@ -1,10 +1,12 @@
 /*-----------------------------------------------------------------------------
 | Copyright (c) 2025-present, OpenTeams Inc.
 |----------------------------------------------------------------------------*/
+import { readColor } from '@/lib/color';
+
 /**
  * Build the ECharts theme from the design tokens.
  *
- * Colors set by the agent in the chart option still win.
+ * Colors set by the agent are removed before they get here (`colors.ts`).
  */
 export function getChartTheme(): object {
   const foreground = readColor('--foreground');
@@ -26,6 +28,8 @@ export function getChartTheme(): object {
       readColor('--primary'),
       ...[2, 3, 4, 5].map((n) => readColor(`--chart-${n}`)),
     ],
+    // The scale of a visual map (e.g. a heatmap), from low to high.
+    gradientColor: [readColor('--primary', 0.15), readColor('--primary')],
     backgroundColor: 'transparent',
     textStyle: { fontFamily },
     title: {
@@ -44,20 +48,4 @@ export function getChartTheme(): object {
     timeAxis: axis,
     logAxis: axis,
   };
-}
-
-/**
- * Read a color token as an RGB color.
- *
- * The tokens use `oklch()`, which ECharts cannot parse. Drawing one pixel lets
- * the browser convert any color it supports.
- */
-function readColor(token: string): string {
-  const context = document.createElement('canvas').getContext('2d')!;
-  context.fillStyle = getComputedStyle(document.documentElement)
-    .getPropertyValue(token)
-    .trim();
-  context.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-  return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
 }

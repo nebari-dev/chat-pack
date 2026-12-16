@@ -7,8 +7,9 @@ import type { ReactNode } from 'react';
 
 import { useEffect, useRef } from 'react';
 
-import { useTheme } from '@/hooks/theme-provider';
+import { useAppliedDarkMode } from '@/hooks/use-applied-dark-mode';
 
+import { stripColors } from './colors';
 import { getChartTheme } from './theme';
 
 /**
@@ -127,7 +128,7 @@ export function EChartRenderer(props: EChartRenderer.Props): ReactNode {
   const { option, className } = props;
 
   // Fetch the color mode, which the chart colors depend on.
-  const { isDarkMode } = useTheme();
+  const isDarkMode = useAppliedDarkMode();
 
   // Create the ref for the chart container node.
   const ref = useRef<HTMLDivElement>(null);
@@ -192,7 +193,10 @@ export function EChartRenderer(props: EChartRenderer.Props): ReactNode {
 
     // Apply the normalized option, failing soft on malformed payloads.
     try {
-      const normalized = normalizeOption(option) as Record<string, unknown>;
+      const normalized = stripColors(normalizeOption(option)) as Record<
+        string,
+        unknown
+      >;
       coerceComponents(normalized);
       chart.setOption(normalized as echarts.EChartsOption, true);
     } catch (error) {
