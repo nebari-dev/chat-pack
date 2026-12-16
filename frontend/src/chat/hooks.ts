@@ -13,16 +13,18 @@ import { useCallback, useEffect, useState } from 'react';
 
 import * as api from '@/api';
 
-import { useChatConfig, useHasPermissions } from '@/context';
+import { useAgents, useChatConfig, useHasPermissions } from '@/context';
 
 import { createRunMutation, createThreadMutation } from '@/queries';
 
 import {
+  assignNewChatEffort,
   assignNewChatTools,
   type ThreadMarker,
   threadMarkersAtom,
 } from '@/store';
 
+import { getForwardedProps } from './effort';
 import { enabledFrontendToolDefinitions } from './tools';
 
 /**
@@ -46,6 +48,7 @@ import { enabledFrontendToolDefinitions } from './tools';
 export function useOnSubmit() {
   // Extract the chat config.
   const { thread, agentId } = useChatConfig();
+  const agents = useAgents();
 
   // Check file-related permissions.
   const canAttachFiles = useHasPermissions(['files:read', 'files:write']);
@@ -89,6 +92,7 @@ export function useOnSubmit() {
           const thread = await createThread({ agentId, name });
 
           assignNewChatTools(thread.id);
+          assignNewChatEffort(thread.id);
 
           // Navigate to the new thread. This unmounts the home page that
           // started the chat, but the rest of this callback still runs.
@@ -111,9 +115,13 @@ export function useOnSubmit() {
         messages: [msg],
         tools: enabledFrontendToolDefinitions(tid),
         context: [], // TODO support client-side context.
+        forwardedProps: getForwardedProps(
+          agents.find((agent) => agent.id === agentId),
+          tid,
+        ),
       });
     },
-    [agentId, thread, createThread, createRun, canAttachFiles],
+    [agentId, agents, thread, createThread, createRun, canAttachFiles],
   );
 
   // Return the submit callback.
@@ -127,6 +135,7 @@ export function useOnSubmit() {
  */
 export function useAskAgain(): (question: agui.UserMessage) => void {
   const { thread } = useChatConfig();
+  const agents = useAgents();
 
   // A failure shows up in the chat and as a toast, so the promise is not used.
   const { mutate: createRun } = useMutation(createRunMutation);
@@ -138,6 +147,10 @@ export function useAskAgain(): (question: agui.UserMessage) => void {
         messages: [{ ...question, id: crypto.randomUUID() }],
         tools: enabledFrontendToolDefinitions(thread.id),
         context: [],
+        forwardedProps: getForwardedProps(
+          agents.find((agent) => agent.id === thread.agentId),
+          thread.id,
+        ),
       });
     }
   };

@@ -24,6 +24,7 @@ import { notifyError } from '@/lib/notifications';
 import {
   endRun,
   endStep,
+  forgetEfforts,
   forgetToolChoices,
   setThreadMarker,
   startRun,
@@ -126,6 +127,7 @@ export const deleteThreadsMutation = mutationOptions({
   },
   onSuccess: (_, ids, ___, context) => {
     forgetToolChoices(ids);
+    forgetEfforts(ids);
     context.client.invalidateQueries({ queryKey: ['threads'] });
   },
   onError: console.error.bind(console),
@@ -299,6 +301,7 @@ export const createRunMutation = mutationOptions({
           messages: toolMessages,
           tools: options.tools,
           context: options.context,
+          forwardedProps: options.forwardedProps,
         };
       }
 

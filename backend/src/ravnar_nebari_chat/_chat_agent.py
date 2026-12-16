@@ -1,8 +1,8 @@
 import dataclasses
 import logging
 import uuid
-from collections.abc import AsyncIterator
-from typing import Any
+from collections.abc import AsyncIterator, Sequence
+from typing import Any, get_args
 
 import ag_ui.core
 import pydantic_ai
@@ -11,6 +11,8 @@ import pydantic_ai
 from _ravnar.schema import QuickPrompt
 from _ravnar.security import User
 from pydantic_ai.messages import FilePart, ModelResponse
+from pydantic_ai.models import Model
+from pydantic_ai.settings import ModelSettings, ThinkingEffort
 from pydantic_ai.ui.ag_ui import AGUIAdapter, AGUIEventStream
 from ravnar.agents import PydanticAiAgentWrapper
 
@@ -21,6 +23,10 @@ IMAGE_MEDIA_TYPES = frozenset({"image/gif", "image/jpeg", "image/png", "image/we
 
 # Images are saved in the chat history, so a large one slows down the whole chat.
 DEFAULT_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
+# Some providers treat "minimal" as "low" and "xhigh" as "high", so the UI does
+# not offer those two unless an agent asks for them.
+DEFAULT_EFFORT_LEVELS: tuple[ThinkingEffort, ...] = ("low", "medium", "high", "max")
 
 
 @dataclasses.dataclass
@@ -82,7 +88,10 @@ class _ImageAdapter(AGUIAdapter[Any, Any]):
 
 
 class ChatAgent(PydanticAiAgentWrapper):
-    """A pydantic-ai agent that can show the images its model generates."""
+    """A pydantic-ai agent with the features the chat UI supports.
+
+    It shows the images its model generates, and users can pick the model effort.
+    """
 
     def __init__(
         self,
@@ -91,6 +100,7 @@ class ChatAgent(PydanticAiAgentWrapper):
         capabilities: ag_ui.core.AgentCapabilities | None = None,
         quick_prompts: list[QuickPrompt] | None = None,
         max_image_bytes: int = DEFAULT_MAX_IMAGE_BYTES,
+        effort_levels: Sequence[ThinkingEffort] | None = None,
     ) -> None:
         """Wrap a pydantic-ai agent.
 
@@ -99,9 +109,26 @@ class ChatAgent(PydanticAiAgentWrapper):
             capabilities: What the agent can do. They are detected if not set.
             quick_prompts: The questions to suggest to new users.
             max_image_bytes: The size of the largest generated image to show and save.
+            effort_levels: The model effort levels users can pick, from lowest to highest. Use an empty list to offer
+                none. If not set, they depend on whether pydantic-ai reports that the model supports thinking.
         """
+        unknown = set(effort_levels or ()) - set(get_args(ThinkingEffort))
+        if unknown:
+            raise ValueError(f"Unknown effort levels: {', '.join(sorted(unknown))}")
+
         super().__init__(agent, capabilities=capabilities, quick_prompts=quick_prompts)
         self._max_image_bytes = max_image_bytes
+        if effort_levels is None:
+            effort_levels = DEFAULT_EFFORT_LEVELS if _supports_thinking(agent) else ()
+        self._effort_levels = tuple(effort_levels)
+
+    async def setup(self) -> None:  # type: ignore[override]
+        """Detect the capabilities and add the effort levels to them."""
+        await super().setup()
+        if self._effort_levels:
+            # AG-UI has no field for this.
+            custom = {**(self._capabilities.custom or {}), "effortLevels": list(self._effort_levels)}
+            self._capabilities = self._capabilities.model_copy(update={"custom": custom})
 
     def run(self, input: ag_ui.core.RunAgentInput, user: User) -> AsyncIterator[ag_ui.core.Event]:
         """Yield the stream of AG-UI events that make up the agent's response."""
@@ -111,4 +138,19 @@ class ChatAgent(PydanticAiAgentWrapper):
             accept="text/event-stream",
             max_image_bytes=self._max_image_bytes,
         )
-        return adapter.run_stream(deps=user)  # type: ignore[return-value]
+        return adapter.run_stream(deps=user, model_settings=self._get_model_settings(input))  # type: ignore[return-value]
+
+    def _get_model_settings(self, input: ag_ui.core.RunAgentInput) -> ModelSettings | None:
+        """Read the model effort the user picked, if any."""
+        props = input.forwarded_props
+        effort = props.get("effort") if isinstance(props, dict) else None
+        if effort is None:
+            return None
+        if effort not in self._effort_levels:
+            logger.warning("Ignored an effort level that the agent does not offer")
+            return None
+        return ModelSettings(thinking=effort)
+
+
+def _supports_thinking(agent: pydantic_ai.Agent) -> bool:
+    return isinstance(agent.model, Model) and bool(agent.model.profile.get("supports_thinking"))

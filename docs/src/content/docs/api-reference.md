@@ -68,13 +68,15 @@ A `Thread` is `{ id, name?, agentId, createdAt, runs: [{ id, threadId, parentRun
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| `POST` | `/api/threads/{threadId}/runs` | `{ messages, tools, context }` | An SSE stream of AG-UI events. |
+| `POST` | `/api/threads/{threadId}/runs` | `{ messages, tools, context, forwardedProps? }` | An SSE stream of AG-UI events. |
 
 - `messages` — the new messages for this turn (a user message, or `tool` result messages when
   resolving a client-side tool call).
 - `tools` — the ag-ui definitions of the **client-side** tools the browser is currently
   advertising. Server-side tools are not listed here; the agent already has them.
 - `context` — additional client context. The UI sends `[]` today.
+- `forwardedProps` — `{ effort }` if the user picked a [model effort](/agents/#model-effort). An agent
+  lists the levels it offers in `capabilities.custom.effortLevels`.
 
 The response is `text/event-stream`. Each event's `data` is a JSON AG-UI event —
 `RunStarted`, `TextMessageStart` / `TextMessageContent` / `TextMessageEnd`, tool-call events,
