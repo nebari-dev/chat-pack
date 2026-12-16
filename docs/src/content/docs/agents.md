@@ -84,6 +84,9 @@ agents:
 - **`capabilities.identity.metadata.category`** is `data` for an agent that answers from a data source
   or `general` for a plain model. The Agents page labels agents as "Data agent" or "General model" and
   filters by it. If no agent declares a category, the page filters by whether agents have tools.
+- **`capabilities.multimodal.input`** controls which files users can attach: set `image`, `audio`,
+  `video`, `pdf`, or `file` (`.txt`, `.csv`, and `.md`) to `true`. Without it, users can attach `.txt`,
+  `.csv`, and `.md` files. If nothing is set to `true`, the chat hides the attach button.
 - **`quick_prompts`** are the questions the home page suggests to a user with no chats yet. Each has a
   `title` and a `prompt`. The page shows up to three, starting with the pinned agents.
 
