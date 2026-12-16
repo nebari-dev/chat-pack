@@ -4,15 +4,17 @@ description: "Patch helm chart"
 inputs:
   chart-version:
     description: Chart version
+    default: 0.0.0
   app-version:
     description: App version
+    default: 0.0.0
 
 runs:
   using: composite
 
   steps:
     - name: Install mise and setup dasel
-      uses: jdx/mise-action@v4
+      uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4.2.0
       with:
         mise_toml: |
           [tools]

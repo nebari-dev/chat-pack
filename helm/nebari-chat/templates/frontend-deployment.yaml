@@ -14,8 +14,15 @@ spec:
       {{- include "ravnar.selectorLabels" (dict "top" . "component" $component) | nindent 6 }}
   template:
     metadata:
+      annotations:
+        {{- with .Values.frontend.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "ravnar.labels" (dict "top" . "component" $component) | nindent 8 }}
+        {{- with .Values.frontend.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with .Values.frontend.securityContext.pod }}
       securityContext:
@@ -39,8 +46,8 @@ spec:
                   key: API_URL
           volumeMounts:
             - name: config
-              mountPath: /usr/share/nginx/html/keycloak-config.json
-              subPath: keycloak-config.json
+              mountPath: /usr/share/nginx/html/config.json
+              subPath: config.json
               readOnly: true
           ports:
             - containerPort: {{ .Values.frontend.service.targetPort }}

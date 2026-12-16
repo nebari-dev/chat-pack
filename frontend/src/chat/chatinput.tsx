@@ -1,19 +1,30 @@
 /*-----------------------------------------------------------------------------
 | Copyright (c) 2025-present, OpenTeams Inc.
 |----------------------------------------------------------------------------*/
-import { Link } from '@tanstack/react-router';
+import { ArrowUp, Paperclip, Square, X } from 'lucide-react';
 
-import { ArrowUp, Hammer, Paperclip, X } from 'lucide-react';
-
-import type { FormEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type {
+  FormEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+  RefObject,
+} from 'react';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
+
+import { getAgentName } from '@/agents';
 
 import type * as api from '@/api';
 
 import { Badge } from '@/components/ui/badge';
 
-import { Button } from '@/components/ui/button';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from '@/components/ui/input-group';
 
 import {
   Tooltip,
@@ -24,8 +35,25 @@ import {
 import { useAgents, useChatConfig, useHasPermissions } from '@/context';
 import { notifyError } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
+import { abortRun } from '@/queries';
 
-import { useOnSubmit } from './hooks';
+import { AgentLock } from './agentlock';
+
+import { AgentPicker } from './agentpicker';
+
+import { useIsRunning, useOnSubmit } from './hooks';
+
+import { ToolsMenu } from './toolsmenu';
+
+/**
+ * The props for the `ChatInput` component.
+ */
+type ChatInputProps = {
+  /**
+   * The ref for the text area, for callers that fill in or focus the prompt.
+   */
+  readonly textAreaRef: RefObject<HTMLTextAreaElement | null>;
+};
 
 // The `accept` value used for agents that accept generic document uploads,
 // and for agents that don't advertise any multimodal input capabilities.
@@ -33,8 +61,12 @@ const DOCUMENT_ACCEPT = '.txt,.csv,.md';
 
 /**
  * A react component that renders the chat input box.
+ *
+ * The agent can be picked for a new chat and is fixed for an existing one.
  */
-export function ChatInput(): ReactNode {
+export function ChatInput(props: ChatInputProps): ReactNode {
+  const { textAreaRef } = props;
+
   // Define a type for holding file info.
   type FileInfo = {
     // A random unique id for the file.
@@ -44,13 +76,11 @@ export function ChatInput(): ReactNode {
     readonly file: File;
   };
 
-  // Fetch the agents and the current tools panel state from the chat config.
+  // Fetch the current thread and resolve its agent.
   const agents = useAgents();
-  const { showTools, agentId } = useChatConfig();
-
-  // Resolve the current agent and determine whether it provides any tools.
+  const { agentId, thread } = useChatConfig();
   const agent = agents.find((a) => a.id === agentId);
-  const hasTools = (agent?.capabilities?.tools?.items?.length ?? 0) > 0;
+  const agentName = agent ? getAgentName(agent) : agentId;
 
   // Resolve the file-upload behavior from the agent's advertised AG-UI
   // multimodal input capabilities: build the picker's `accept` value and
@@ -97,8 +127,8 @@ export function ChatInput(): ReactNode {
   // Create the ref for the form element.
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Create the ref for the text area element.
-  const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  // Create the ref for the input group, which the menus line up with.
+  const groupRef = useRef<HTMLDivElement>(null);
 
   // Create the ref for the hidden input element.
   const inputRef = useRef<HTMLInputElement>(null);
@@ -109,12 +139,27 @@ export function ChatInput(): ReactNode {
   // Create the state to track the submitting state.
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // A run started from the home page, or before the user switched chats, is
+  // not covered by the local submitting state.
+  const isRunning = useIsRunning(thread?.id);
+  const isBusy = isSubmitting || isRunning;
+
+  // A new chat leaves this page once its thread exists, so a draft written
+  // before then would be lost.
+  const isStarting = isBusy && thread === null;
+
   // Create the handler for the form submit.
   const handleSubmit = useCallback(
     async (event: FormEvent) => {
       // Stop the event when submitting a chat request.
       event.stopPropagation();
       event.preventDefault();
+
+      // Keep the draft while a run is in flight. The user can write the next
+      // message, but only send it once the run ends.
+      if (isBusy) {
+        return;
+      }
 
       // Fetch the current `textarea` node.
       const textarea = textAreaRef.current!;
@@ -186,7 +231,7 @@ export function ChatInput(): ReactNode {
         setIsSubmitting(false);
       }
     },
-    [onSubmit, files],
+    [onSubmit, files, textAreaRef, isBusy],
   );
 
   // Create the handler for the keydown event.
@@ -210,6 +255,24 @@ export function ChatInput(): ReactNode {
     // Emit the `submit` event for the form.
     formRef.current!.requestSubmit();
   }, []);
+
+  // Create the click handler for the stop button.
+  //
+  // Cancelling aborts the in-flight run's event stream. The submit pipeline's
+  // `finally` then clears `isSubmitting`, re-enabling the composer.
+  const handleStop = useCallback(
+    (event: MouseEvent) => {
+      // Do not let the click submit the form.
+      event.stopPropagation();
+      event.preventDefault();
+
+      // Abort the in-flight run for the current thread, if any.
+      if (thread) {
+        abortRun(thread.id);
+      }
+    },
+    [thread],
+  );
 
   // Create the callback for triggering the hidden input element.
   const triggerInput = useCallback(() => {
@@ -244,142 +307,136 @@ export function ChatInput(): ReactNode {
     <Badge
       key={info.id}
       variant="outline"
-      role="button"
-      tabIndex={0}
-      className="cursor-pointer hover:bg-sidebar"
+      render={<button type="button" />}
+      aria-label={`Remove ${info.file.name}`}
+      className="cursor-pointer hover:bg-accent"
       onClick={() => {
         removeFile(info.id);
       }}
     >
       {info.file.name}
-      <X size={12} />
+      <X size={12} aria-hidden="true" />
     </Badge>
   ));
 
   // Create the attach file button.
   const attachButton = (
-    <Button
+    <InputGroupButton
       aria-label="Attach File"
-      disabled={isSubmitting || !!filePermissionTooltip}
-      variant="ghost"
-      className={cn(
-        'font-light',
-        filePermissionTooltip && 'opacity-50 cursor-not-allowed',
-      )}
+      disabled={isStarting || !!filePermissionTooltip}
+      size="icon-sm"
+      className="size-7 text-foreground"
       onClick={filePermissionTooltip ? undefined : triggerInput}
     >
       <Paperclip />
-    </Button>
+    </InputGroupButton>
   );
 
-  // Create the tools toggle button.
-  //
-  // The toggle flips the `showTools` search param, which opens or closes the
-  // tools panel (the agent identity and its tools) in the chat sidebar.
-  // When the agent provides no tools, the toggle is disabled.
-  const toolsButton = (
-    <Button
-      asChild={hasTools}
-      aria-label="Toggle tools panel"
-      title={hasTools ? 'Tools' : undefined}
-      variant="ghost"
-      disabled={!hasTools}
-      className={cn(
-        'font-light',
-        hasTools && showTools && 'bg-bg-neutral-dark',
-        !hasTools && 'opacity-50 cursor-not-allowed',
-      )}
-    >
-      {hasTools ? (
-        <Link
-          to="."
-          search={(prev) => ({
-            ...prev,
-            // Opening the tools panel closes any open message detail so
-            // the two never compete for the right sidebar slot.
-            detailId: undefined,
-            showTools: showTools ? undefined : true,
-          })}
-        >
-          <Hammer />
-        </Link>
-      ) : (
-        <Hammer />
-      )}
-    </Button>
-  );
-
-  const toolsToggle = hasTools ? (
-    toolsButton
+  // Create the control that shows why file attachment is disabled, since a
+  // disabled button gets no pointer events of its own.
+  const attachControl = filePermissionTooltip ? (
+    <Tooltip>
+      <TooltipTrigger render={<span />}>{attachButton}</TooltipTrigger>
+      <TooltipContent side="top">{filePermissionTooltip}</TooltipContent>
+    </Tooltip>
   ) : (
-    // A disabled button suppresses pointer events, so the `title` tooltip
-    // only shows when it is set on a wrapping element.
-    <span title="This agent does not provide any tools.">{toolsButton}</span>
+    attachButton
   );
+
+  // Create the send button, which becomes Stop while a run is in flight. A new
+  // chat has no run to stop until its thread exists, so it shows progress.
+  const canStop = isBusy && thread !== null;
+  const sendButton = canStop ? (
+    <InputGroupButton
+      aria-label="Stop"
+      title="Stop"
+      variant="default"
+      size="icon-sm"
+      onClick={handleStop}
+      className="size-7 rounded-full"
+    >
+      <Square fill="currentColor" />
+    </InputGroupButton>
+  ) : (
+    <InputGroupButton
+      aria-label="Submit"
+      variant="default"
+      size="icon-sm"
+      loading={isBusy}
+      onClick={handleClick}
+      className="size-7 rounded-full"
+    >
+      <ArrowUp />
+    </InputGroupButton>
+  );
+
+  // Create the row of attached file badges, if any.
+  const fileRow =
+    files.length > 0 ? (
+      <InputGroupAddon align="block-end" className="flex-wrap">
+        {fileBadges}
+      </InputGroupAddon>
+    ) : null;
+
+  // Create the agent control and placeholder for a new or existing chat.
+  const agentControl = thread ? (
+    <AgentLock />
+  ) : (
+    <AgentPicker anchor={groupRef} />
+  );
+  const replyPlaceholder = isBusy
+    ? `${agentName} is working. You can type your next message…`
+    : `Reply to ${agentName}…`;
+  const placeholder = thread
+    ? replyPlaceholder
+    : `Ask ${agentName} about your data…`;
 
   // Return the rendered component.
+  //
+  // The upstream input group is restyled here to match the Nebari `Input`:
+  // its fill, hover border, 2px focus ring, and motion tokens. Its dark-mode
+  // fill is a `dark:` class, so only a `dark:` class can replace it.
   return (
-    <div
-      className={cn(
-        'pb-6 bg-white mx-auto w-full min-w-3xs max-w-3xl sticky bottom-0',
-      )}
-    >
-      <form
-        ref={formRef}
-        onSubmit={handleSubmit}
-        className={cn(
-          'p-4 flex flex-col gap-6 rounded-md border shadow-sm',
-          'has-[textarea:focus-visible]:border-bd-brand-default',
-        )}
-      >
-        <textarea
-          ref={textAreaRef}
-          disabled={isSubmitting}
-          onKeyDown={handleKeyDown}
-          placeholder="Send a message..."
-          className="outline-none resize-none field-sizing-content w-full"
+    <div className="w-full">
+      {uploadsAllowed && (
+        <input
+          ref={inputRef}
+          onChange={handleInputChange}
+          className="hidden"
+          type="file"
+          multiple
+          accept={accept}
         />
-        <div className="flex flex-row gap-2">
-          {uploadsAllowed && (
-            <>
-              <input
-                ref={inputRef}
-                onChange={handleInputChange}
-                className="hidden"
-                type="file"
-                multiple
-                accept={accept}
-              />
-              {filePermissionTooltip ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>{attachButton}</span>
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    {filePermissionTooltip}
-                  </TooltipContent>
-                </Tooltip>
-              ) : (
-                attachButton
-              )}
-            </>
+      )}
+      <form ref={formRef} onSubmit={handleSubmit}>
+        <InputGroup
+          ref={groupRef}
+          className={cn(
+            'rounded-lg bg-card shadow-xs hover:border-border-strong dark:bg-card',
+            'transition-none motion-safe:transition-[color,background-color,border-color,box-shadow]',
+            'motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-standard)',
+            'has-[[data-slot=input-group-control]:focus-visible]:ring-2',
+            'has-[[data-slot=input-group-control]:focus-visible]:ring-ring',
           )}
-          {toolsToggle}
-          <div className="grow flex flex-row flex-wrap gap-2 items-center">
-            {fileBadges}
-          </div>
-          <Button
-            aria-label="Submit"
-            disabled={isSubmitting}
-            onClick={handleClick}
-            className={cn(
-              'rounded-full size-8 bg-bd-brand-default',
-              'hover:bg-bd-brand-default/90 hover:cursor-pointer',
-            )}
-          >
-            <ArrowUp />
-          </Button>
-        </div>
+        >
+          <InputGroupTextarea
+            ref={textAreaRef}
+            disabled={isStarting}
+            rows={1}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            aria-label="Message"
+            className="field-sizing-content max-h-60 min-h-0 px-4 pt-3.5 pb-3 disabled:bg-transparent"
+          />
+          {fileRow}
+          <InputGroupAddon align="block-end" className="px-3 pt-0 pb-3">
+            {agentControl}
+            {uploadsAllowed && attachControl}
+            <ToolsMenu composerRef={groupRef} />
+            <span className="grow" />
+            {sendButton}
+          </InputGroupAddon>
+        </InputGroup>
       </form>
     </div>
   );

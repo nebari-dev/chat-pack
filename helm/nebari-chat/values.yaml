@@ -30,10 +30,14 @@ ravnar:
     enabled: false
 
 backend:
+  # NebariApp CR (https://github.com/nebari-dev/nebari-operator) for the frontend.
+  # Rendered through the official nebari-app.nebariApp template 
+  # (https://github.com/nebari-dev/nebari-operator/tree/main/charts/nebari-app) with templating enabled.
   nebariapp:
-    # -- The hostname for the backend NebariApp
-    hostname: ""
-    # -- Routing configuration for the backend NebariApp
+    hostname: '{{ fail "backend.nebariapp.hostname is required" }}'
+    service:
+      name: '{{ include "ravnar.fullname" (include "nebari-chat.ravnarContextJson" . | fromJson) | toJson }}'
+      port: '{{ .Values.ravnar.service.port }}'
     routing:
       routes:
         - pathPrefix: /
@@ -45,6 +49,11 @@ frontend:
 
   # -- Number of replicas for the frontend
   replicaCount: 1
+
+  # -- Annotations to add to the frontend pod metadata
+  podAnnotations: {}
+  # -- Extra labels to add to the frontend pod metadata
+  podLabels: {}
 
   image:
     # -- The repository of the main application image
@@ -102,12 +111,42 @@ frontend:
     # -- The URL of the backend API. Auto-detected if not set
     url: ""
 
+  # Branding settings — rendered into /config.json at deploy time.
+  # Leave empty to use the built-in Nebari defaults.
+  branding:
+    # -- Browser tab title. Empty keeps the default ("Nebari Chat")
+    title: ""
+    # -- URL to a custom logo shown in the app header. Empty uses the built-in Nebari logo
+    logoUrl: ""
+    # -- URL to a custom dark-mode logo. Empty falls back to logoUrl / the built-in Nebari dark logo
+    logoUrlDark: ""
+    # -- URL to a custom favicon. Empty uses the built-in Nebari favicon
+    faviconUrl: ""
+    # -- CSS variable overrides injected at runtime — no image rebuild required.
+    # Keys are the camelCase Nebari semantic tokens (see THEME_TOKENS in
+    # frontend/src/config/index.ts), e.g. primary, primaryHover, ring, canvas,
+    # header, card, muted, foreground, border, radius. Unknown keys are ignored.
+    # Example:
+    #   theme:
+    #     light:
+    #       primary: "#0066cc"
+    #       primaryHover: "#004a99"
+    #     dark:
+    #       primary: "#4da6ff"
+    theme:
+      light: {}
+      dark: {}
+
+  # NebariApp CR (https://github.com/nebari-dev/nebari-operator) for the frontend.
+  # Rendered through the official nebari-app.nebariApp template 
+  # (https://github.com/nebari-dev/nebari-operator/tree/main/charts/nebari-app) with templating enabled.
   nebariapp:
-    # -- The hostname for the frontend NebariApp
-    hostname: ""
-    # -- Authentication configuration for the frontend NebariApp
+    hostname: '{{ fail "if frontend.enabled, frontend.nebariapp.hostname is required" }}'
+    service:
+      name: '{{ include "ravnar.component-name" (dict "top" . "component" "frontend") | toJson }}'
+      port: '{{ .Values.frontend.service.port }}'
     auth:
-      # -- Whether authentication is enabled for the frontend NebariApp
+      # -- Whether authentication is enabled for the frontend
       enabled: true
       # -- The OIDC authentication provider
       provider: keycloak
@@ -126,12 +165,10 @@ frontend:
       spaClient:
         # -- Whether to provision a public OIDC client for SPA use
         enabled: true
-    # -- Routing configuration for the frontend NebariApp
     routing:
       routes:
         - pathPrefix: /
           pathType: PathPrefix
-    # -- Landing page configuration for the frontend NebariApp
     landingPage:
       # -- Whether to show the service on the landing page
       enabled: true

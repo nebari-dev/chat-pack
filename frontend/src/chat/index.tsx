@@ -5,15 +5,22 @@ import { useQuery } from '@tanstack/react-query';
 
 import type { ReactNode } from 'react';
 
+import { useEffect, useMemo, useRef } from 'react';
+
 import { useChatConfig } from '@/context';
 
+import { cn } from '@/lib/utils';
+
 import { threadMessagesQuery } from '@/queries';
+
+import { setThreadMarker } from '@/store';
+
 import { ChatInput } from './chatinput';
 import { ChatOutput } from './chatoutput';
 import { Header } from './header';
-import { SidebarPanel } from './sidebarpanel';
-import { ToolsPanel } from './toolspanel';
-
+import { useThreadStatus } from './hooks';
+import { StepsPanel } from './stepspanel';
+import { buildTurns } from './turns';
 import { Viewport } from './viewport';
 
 /**
@@ -22,53 +29,61 @@ import { Viewport } from './viewport';
  * This component must be wrapped in a `ChatConfigContext`.
  */
 export function Chat(): ReactNode {
-  // Fetch the thread, detail id, and tools panel state from the chat config.
-  const { thread, detailId, showTools } = useChatConfig();
+  const { thread, detailId } = useChatConfig();
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Create the query for the thread messages.
-  const query = threadMessagesQuery(thread?.id);
+  // Clear the thread's unread or failed marker, since opening it shows the
+  // result. This also covers a run that ends while the thread is open.
+  const threadId = thread?.id;
+  const status = useThreadStatus()(threadId ?? '');
+  useEffect(() => {
+    if (threadId && status && status !== 'running') {
+      setThreadMarker(threadId, null);
+    }
+  }, [threadId, status]);
 
-  // Fetch the detail target message from the thread.
-  const { data: message } = useQuery({
-    ...query,
-    select: (msgs) =>
-      detailId ? (msgs ?? []).find((msg) => msg.id === detailId) : undefined,
-  });
+  // Find the open step. The id comes from the URL, so it may not exist.
+  const { data: messages } = useQuery(threadMessagesQuery(threadId));
+  const turns = useMemo(() => buildTurns(messages ?? []), [messages]);
+  const turn = turns.find(({ steps }) => steps.some((s) => s.id === detailId));
+  const step = turn?.steps.find((s) => s.id === detailId);
 
-  // Determine the right sidebar panel to render.
-  //
-  // The tools panel takes precedence over the message detail panel.
-  let sidebarPanel: ReactNode = null;
-  if (showTools) {
-    sidebarPanel = <ToolsPanel />;
-  } else if (
-    message !== undefined &&
-    (message.role === 'reasoning' || message.role === 'assistant')
-  ) {
-    sidebarPanel = <SidebarPanel message={message} />;
-  }
+  // Keep what the user was typing when a question goes back in the composer.
+  const handleEdit = (question: string) => {
+    const textArea = textAreaRef.current!;
+    const draft = textArea.value;
+    if (!draft.startsWith(question)) {
+      textArea.value = draft ? `${question}\n\n${draft}` : question;
+    }
+    textArea.focus();
+  };
 
-  // Return the rendered component.
-  //
-  // The chat viewport always fills the available space and the sidebar
-  // panel, when present, sits beside it at a fixed width. Keeping the
-  // viewport in the same tree position avoids remounting the chat (and
-  // losing in-progress input) when the sidebar is toggled.
+  const panel =
+    turn && step ? (
+      <aside className="w-full shrink-0 overflow-hidden border-l border-border bg-card max-lg:border-l-0 lg:w-[420px]">
+        <StepsPanel
+          turn={turn}
+          step={step}
+          isRunning={status === 'running' && turn === turns.at(-1)}
+        />
+      </aside>
+    ) : null;
+
+  // The panel covers the chat on a narrow screen. The chat is hidden rather
+  // than removed, so the composer keeps its text.
   return (
-    <main className="grow flex flex-col">
+    <main className="flex min-w-0 grow flex-col">
       <Header />
-      <div className="grow min-h-0 flex flex-row">
-        <div className="grow min-w-0">
+      <div className="flex min-h-0 min-w-0 grow flex-row">
+        <div className={cn('min-w-0 grow', panel && 'max-lg:hidden')}>
           <Viewport>
-            <ChatOutput />
-            <ChatInput />
+            <ChatOutput onEdit={handleEdit} />
+            <div className="sticky bottom-0 mx-auto w-full min-w-3xs max-w-3xl bg-canvas pb-6">
+              <ChatInput textAreaRef={textAreaRef} />
+            </div>
           </Viewport>
         </div>
-        {sidebarPanel ? (
-          <aside className="w-96 shrink-0 overflow-hidden border-l border-bd-neutral-default">
-            {sidebarPanel}
-          </aside>
-        ) : null}
+        {panel}
       </div>
     </main>
   );
