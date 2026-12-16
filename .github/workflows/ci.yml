@@ -72,6 +72,32 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 14
 
+  backend:
+    name: Backend - Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The package version comes from the git tags.
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: ./backend
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --no-default-groups --group test
+
+      - name: Unit tests (pytest)
+        run: uv run --no-sync pytest
+
   helm:
     runs-on: ubuntu-latest
 

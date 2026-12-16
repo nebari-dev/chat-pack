@@ -116,6 +116,9 @@ class ChatAgent(PydanticAiAgentWrapper):
         if unknown:
             raise ValueError(f"Unknown effort levels: {', '.join(sorted(unknown))}")
 
+        if capabilities is not None:
+            # ravnar passes the params from config.yml as they are, so this can be a dict.
+            capabilities = ag_ui.core.AgentCapabilities.model_validate(capabilities)
         super().__init__(agent, capabilities=capabilities, quick_prompts=quick_prompts)
         self._max_image_bytes = max_image_bytes
         if effort_levels is None:

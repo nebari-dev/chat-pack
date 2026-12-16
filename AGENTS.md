@@ -72,6 +72,7 @@ uv run ravnar health     # health check
 uv run ruff check        # lint
 uv run ruff format       # format
 uv run mypy src          # type check
+uv run pytest            # tests
 uv run pre-commit run --all-files
 ```
 
