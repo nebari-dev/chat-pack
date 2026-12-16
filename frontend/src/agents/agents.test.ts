@@ -3,7 +3,7 @@
 |----------------------------------------------------------------------------*/
 import { describe, expect, it } from 'vitest';
 
-import { filterAgents, getAgentSummary } from './format';
+import { filterAgents, getAgentCategory, getAgentSummary } from './format';
 import { pickAgents, resolvePinnedIds, togglePinnedId } from './pins';
 
 const makeAgent = (id: string, description?: string, toolCount = 0) => ({
@@ -30,6 +30,22 @@ describe('getAgentSummary', () => {
     );
     expect(getAgentSummary(makeAgent('a', undefined, 1))).toBe('1 tool');
     expect(getAgentSummary(makeAgent('a'))).toBe('No tools');
+  });
+});
+
+describe('getAgentCategory', () => {
+  it('reads a known category and ignores anything else', () => {
+    const declare = (category?: unknown) =>
+      getAgentCategory({
+        id: 'a',
+        capabilities: { identity: { metadata: { category } } },
+        quickPrompts: [],
+      });
+    expect(declare('data')).toBe('data');
+    expect(declare('general')).toBe('general');
+    expect(declare('other')).toBeUndefined();
+    expect(declare()).toBeUndefined();
+    expect(getAgentCategory(makeAgent('a', 'Permits', 6))).toBeUndefined();
   });
 });
 

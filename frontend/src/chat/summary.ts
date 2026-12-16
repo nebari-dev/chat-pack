@@ -5,6 +5,8 @@ import { formatDuration } from '@/lib/time';
 
 import type { RunRecord } from '@/store';
 
+import { getToolStepLabel } from './toollabels';
+
 import {
   getStepStatus,
   type Step,
@@ -15,25 +17,9 @@ import {
 
 /**
  * Get the plain-language label for a step.
- *
- * The backend only sends the tool name, so the label is built from it.
  */
 export function getStepLabel(step: Step): string {
-  return step.kind === 'tool' ? humanizeToolName(step.name) : 'Reasoning';
-}
-
-/**
- * Turn a tool name such as `get_database_schema` into a sentence.
- */
-export function humanizeToolName(name: string): string {
-  const words = name
-    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-    .split(/[\s_.-]+/)
-    .filter(Boolean)
-    // Keep acronyms, such as the SQL in `runSQL`.
-    .map((word) => (/^[A-Z\d]{2,}$/.test(word) ? word : word.toLowerCase()));
-  const sentence = words.join(' ');
-  return sentence ? sentence[0].toUpperCase() + sentence.slice(1) : name;
+  return step.kind === 'tool' ? getToolStepLabel(step.name) : 'Reasoning';
 }
 
 /**

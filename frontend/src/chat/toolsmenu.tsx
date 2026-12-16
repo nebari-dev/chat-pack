@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 
 import { setToolChoice } from '@/store';
 
-import { humanizeToolName } from './summary';
+import { getToolAbility } from './toollabels';
 import { ToolOption } from './tooloption';
 import { useFrontendToolStates } from './tools';
 import { ToolSection } from './toolsection';
@@ -70,7 +70,7 @@ export function ToolsMenu(props: ToolsMenuProps): ReactNode {
   const agentOptions = agentTools.map(({ name, description }) => (
     <ToolOption
       key={name}
-      label={humanizeToolName(name)}
+      label={getToolAbility(name)}
       name={name}
       summary={description}
       control={

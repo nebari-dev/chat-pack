@@ -1,8 +1,8 @@
 from pydantic_ai import Agent
-from ravnar.agents import PydanticAiAgentWrapper
 
 from ravnar_nebari_chat._utils import format_multiline
 
+from ._data_agent import DataAgent
 from ._tools import add_database_tools, add_visualization_tools
 
 
@@ -10,7 +10,7 @@ def make_austin_permits_agent(
     agent: Agent,
     *,
     database_url: str,
-) -> PydanticAiAgentWrapper:
+) -> DataAgent:
     if agent.name is None:
         agent.name = "Austin Permits Agent"
 
@@ -49,4 +49,11 @@ def make_austin_permits_agent(
     )
     add_visualization_tools(agent, map_popup_prompt="If a link to the permit is available, include it in any popup.")
 
-    return PydanticAiAgentWrapper(agent)
+    return DataAgent(
+        agent,
+        description="City of Austin building permits",
+        prompts={
+            "Solar permits by ZIP code": "How many solar permits were issued in 2024, by ZIP code?",
+            "Permits by year": "Create a bar chart of permits by year.",
+        },
+    )

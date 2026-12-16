@@ -5,11 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type * as api from '@/api';
 
-import {
-  describeStepsInFull,
-  humanizeToolName,
-  summarizeTurn,
-} from './summary';
+import { describeStepsInFull, summarizeTurn } from './summary';
 
 import {
   buildTurns,
@@ -147,14 +143,5 @@ describe('summarizeTurn', () => {
     expect(describeStepsInFull(turn.steps)).toBe(
       '2 tool calls and 1 reasoning step',
     );
-  });
-});
-
-describe('humanizeToolName', () => {
-  it('reads as a sentence', () => {
-    expect(humanizeToolName('get_database_schema')).toBe('Get database schema');
-    expect(humanizeToolName('runSQL')).toBe('Run SQL');
-    expect(humanizeToolName('github.list-issues')).toBe('Github list issues');
-    expect(humanizeToolName('___')).toBe('___');
   });
 });

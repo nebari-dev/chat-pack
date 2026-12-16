@@ -94,7 +94,7 @@ test('folds the work of a saved answer and opens each step', async ({
   await expect(page.getByRole('list', { name: 'Steps' })).toBeHidden();
 
   await summary.click();
-  const row = page.getByRole('link', { name: /Execute query/ });
+  const row = page.getByRole('link', { name: /Query the database/ });
   await row.press('Enter');
 
   const panel = page.getByRole('region', { name: 'Steps' });
@@ -124,7 +124,7 @@ test('shows live steps, keeps a draft, and can be stopped', async ({
   const steps = page.getByRole('list', { name: 'Steps' });
   await expect(steps.getByRole('link', { name: /^Done: List/ })).toBeVisible();
   await expect(
-    steps.getByRole('link', { name: /^Running: Execute/ }),
+    steps.getByRole('link', { name: /^Running: Query the database/ }),
   ).toBeVisible();
 
   // The next message can be written, but Enter does not send or clear it.
@@ -138,7 +138,7 @@ test('shows live steps, keeps a draft, and can be stopped', async ({
     page.getByRole('button', { name: /Stopped by you after/ }),
   ).toContainText('1 of 2 steps done');
   await expect(
-    steps.getByRole('link', { name: /^Stopped: Execute/ }),
+    steps.getByRole('link', { name: /^Stopped: Query the database/ }),
   ).toBeVisible();
   await expect(page.getByText('You stopped this run.')).toBeVisible();
   await expect(composer).toHaveValue('Next question');

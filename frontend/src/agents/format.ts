@@ -18,6 +18,24 @@ export function getAgentToolCount(agent: api.AgentConfig): number {
 }
 
 /**
+ * The kinds of agent that a deployment can tell apart.
+ */
+export type AgentCategory = 'data' | 'general';
+
+/**
+ * Get the category an agent declares, if it declares a known one.
+ *
+ * The agent API has no field for this, so it is read from the free-form
+ * identity metadata.
+ */
+export function getAgentCategory(
+  agent: api.AgentConfig,
+): AgentCategory | undefined {
+  const category = agent.capabilities.identity?.metadata?.category;
+  return category === 'data' || category === 'general' ? category : undefined;
+}
+
+/**
  * Format a tool count for display.
  */
 export function formatToolCount(count: number): string {

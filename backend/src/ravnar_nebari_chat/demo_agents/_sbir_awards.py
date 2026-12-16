@@ -1,8 +1,8 @@
 from pydantic_ai import Agent
-from ravnar.agents import PydanticAiAgentWrapper
 
 from ravnar_nebari_chat._utils import format_multiline
 
+from ._data_agent import DataAgent
 from ._tools import add_database_tools, add_visualization_tools
 
 
@@ -10,7 +10,7 @@ def make_sbir_awards_agent(
     agent: Agent,
     *,
     database_url: str,
-) -> PydanticAiAgentWrapper:
+) -> DataAgent:
     if agent.name is None:
         agent.name = "SBIR Awards Agent"
 
@@ -96,4 +96,11 @@ def make_sbir_awards_agent(
         ),
     )
 
-    return PydanticAiAgentWrapper(agent)
+    return DataAgent(
+        agent,
+        description="Federal SBIR awards by agency, company, and year",
+        prompts={
+            "Top companies in Texas": "Which Texas companies won the most SBIR awards?",
+            "Award totals by year": "Create a bar chart of total award dollars by year.",
+        },
+    )
