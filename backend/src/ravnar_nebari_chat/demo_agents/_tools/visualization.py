@@ -54,7 +54,10 @@ class MapData(BaseModel):
 def add_visualization_tools(agent: pydantic_ai.Agent, *, map_popup_prompt: str) -> None:
     @agent.tool_plain
     async def create_chart(config: ChartConfig) -> pydantic_ai.ToolReturn:
-        """Create a chart from data using Apache ECharts."""
+        """Create a chart from data using Apache ECharts.
+
+        Do not set any colors. The UI applies its theme colors and ignores others.
+        """
         return pydantic_ai.ToolReturn(
             return_value="Chart Created",
             metadata=[

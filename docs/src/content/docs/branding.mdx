@@ -1,0 +1,156 @@
+---
+title: Branding & Configuration
+description: Customize the Nebari Chat title, logo, favicon, and theme — in Kubernetes and standalone.
+---
+
+Nebari Chat reads its runtime configuration — Keycloak connection settings and branding — from a
+single `/config.json` that the frontend fetches at startup, **before React mounts**. This decouples
+branding from the build: operators can re-brand without rebuilding the image.
+
+Every branding field is optional. When nothing is configured, the app renders the built-in Nebari
+defaults and looks identical to an unbranded deployment.
+
+## Config shape
+
+```json
+{
+  "keycloak": {
+    "url": "https://keycloak.example.com",
+    "realm": "nebari",
+    "clientId": "nebari-chat"
+  },
+  "branding": {
+    "title": "",
+    "logoUrl": "",
+    "logoUrlDark": "",
+    "faviconUrl": "",
+    "theme": { "light": {}, "dark": {} }
+  }
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `title` | Browser tab title. Empty keeps the default (`Nebari Chat`). |
+| `logoUrl` | App header logo. Empty uses the built-in Nebari logo. |
+| `logoUrlDark` | Dark-mode logo. Empty falls back to `logoUrl`, then the built-in dark logo. |
+| `faviconUrl` | Favicon. Empty uses the built-in Nebari favicon. |
+| `theme.light` / `theme.dark` | CSS variable overrides applied per color scheme. |
+
+### Theme tokens
+
+Theme tokens are the camelCase form of the [Nebari design system](https://github.com/nebari-dev/nebari-design)'s
+semantic CSS variables; each is applied over the built-in theme at runtime as its `--kebab-case`
+custom property (`primaryHover` → `--primary-hover`). Unknown keys are ignored with a warning in the
+browser console. The full list is
+`THEME_TOKENS` in `frontend/src/config/index.ts`; the ones most deployments touch:
+
+| Token | What it colors |
+| --- | --- |
+| `primary`, `primaryForeground`, `primaryHover`, `ring` | Brand color: buttons, links, focus rings, selection |
+| `canvas`, `header`, `card`, `popover`, `muted` | The surface stack, from page background to recessed fills |
+| `foreground`, `mutedForeground`, `mutedForegroundStrong` | Text |
+| `border`, `borderStrong`, `input` | Borders and form controls |
+| `sidebar`, `sidebarAccent`, `sidebarBorder` | The conversation sidebar |
+| `info`, `success`, `warning`, `destructive` (+ `…Foreground`) | Status colors |
+| `chart1` … `chart5` | Chart series |
+| `radius` | Corner radius base (e.g. `0.5rem`) |
+
+Values can be any CSS color (`#0066cc`, `oklch(55% 0.19 311)`, …).
+
+`theme.light` colors apply in light mode only. Dark mode keeps the built-in colors until you set
+`theme.dark`, so set the brand colors in both. The exception is `radius`: a light `radius` also
+applies in dark mode unless `theme.dark` sets its own.
+
+:::caution[Breaking change: renamed theme tokens]
+The earlier token names are no longer recognized. They are ignored, and the browser console logs a
+warning for each one. Rename them as follows:
+
+| Old name | New name |
+| --- | --- |
+| `bgBrandDefault` | `primary` (also set `ring` for focus rings) |
+| `bdBrandDefault` | `primaryHover` |
+| `textBrandOnBrand` | `primaryForeground` |
+| `bgWhite` | `canvas`, `card`, `sidebar` |
+| `bgNeutralDark`, `bgNeutralDefault` | `muted`, `accent` |
+| `bdNeutralDefault` | `border` |
+| `textNeutralDefault` | `foreground` |
+| `textNeutralSecondary` | `mutedForeground` |
+| `radius` | `radius` (unchanged) |
+| `bgNeutralXdark`, `bgNeutralWhite`, `bgBrandSecondary`, `bdNeutralSecondary` | None. The app did not use them, so remove them. |
+:::
+
+Values are validated at runtime for security: any value containing `;`, `{`, `}`, quotes, `url(`,
+`expression(`, or `javascript:` is rejected, and logo/favicon URLs must be root-relative paths or
+`http(s)` URLs.
+
+## Configuration precedence
+
+`/config.json` is resolved at runtime in this order (highest wins):
+
+1. **Chart-rendered ConfigMap** (Kubernetes) — mounted read-only over `/config.json`.
+2. **Local config file** — a file mounted read-only over `/config.json`.
+3. **Environment variables** — used to generate `/config.json` when no file is mounted.
+4. **Built-in defaults** — empty fields fall back to the app's title, favicon, logo, and theme.
+
+## Kubernetes (Helm)
+
+Set branding under `frontend.branding` in your Helm values. The chart renders it — together with the
+`keycloak.*` values — into a ConfigMap mounted over `/config.json`.
+
+```yaml
+keycloak:
+  url: https://keycloak.example.com
+  realm: nebari
+
+frontend:
+  branding:
+    title: "ACME Chat"
+    logoUrl: "https://cdn.acme.com/logo.svg"
+    faviconUrl: "https://cdn.acme.com/favicon.ico"
+    theme:
+      light:
+        primary: "#0066cc"
+        primaryHover: "#004a99"
+        ring: "#0066cc"
+      dark:
+        primary: "#4da6ff"
+        primaryHover: "#80c0ff"
+        ring: "#4da6ff"
+```
+
+## Standalone (non-Kubernetes)
+
+Outside Kubernetes there are two options.
+
+### Environment variables
+
+The container generates `/config.json` from environment variables at startup:
+
+```bash
+docker run -p 8080:8080 \
+  -e API_URL=http://host.docker.internal:8000 \
+  -e KEYCLOAK_URL=https://keycloak.example.com \
+  -e KEYCLOAK_REALM=nebari \
+  -e KEYCLOAK_CLIENT_ID=nebari-chat \
+  -e BRANDING_TITLE="ACME Chat" \
+  -e BRANDING_LOGO_URL="https://cdn.acme.com/logo.svg" \
+  nebari-chat
+```
+
+Supported variables: `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `BRANDING_TITLE`,
+`BRANDING_LOGO_URL`, `BRANDING_LOGO_URL_DARK`, `BRANDING_FAVICON_URL`, and `BRANDING_THEME_LIGHT` /
+`BRANDING_THEME_DARK` (raw JSON objects).
+
+### Mounted config file
+
+For full control — including complex theme objects — mount a complete `config.json`:
+
+```bash
+docker run -p 8080:8080 \
+  -v ./config.json:/usr/share/nginx/html/config.json:ro \
+  nebari-chat
+```
+
+A mounted file takes precedence over environment variables. During local development (`npm run dev`),
+edit `frontend/public/config.json` directly.

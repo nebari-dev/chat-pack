@@ -7,13 +7,23 @@ import { useMutation, useMutationState } from '@tanstack/react-query';
 
 import { useNavigate } from '@tanstack/react-router';
 
-import { useCallback } from 'react';
+import { useAtomValue } from 'jotai';
+
+import { useCallback, useEffect, useState } from 'react';
 
 import * as api from '@/api';
 
 import { useChatConfig, useHasPermissions } from '@/context';
 
 import { createRunMutation, createThreadMutation } from '@/queries';
+
+import {
+  assignNewChatTools,
+  type ThreadMarker,
+  threadMarkersAtom,
+} from '@/store';
+
+import { enabledFrontendToolDefinitions } from './tools';
 
 /**
  * A hook for submitting a user prompt.
@@ -78,8 +88,11 @@ export function useOnSubmit() {
           // Create a new thread with the user's selected agent.
           const thread = await createThread({ agentId, name });
 
-          // Navigate to the new thread id.
-          navigate({ to: '.', search: { threadId: thread.id } });
+          assignNewChatTools(thread.id);
+
+          // Navigate to the new thread. This unmounts the home page that
+          // started the chat, but the rest of this callback still runs.
+          navigate({ to: '/chat', search: { agentId, threadId: thread.id } });
 
           // Return the new thread id.
           return thread.id;
@@ -96,7 +109,7 @@ export function useOnSubmit() {
       await createRun({
         threadId: tid,
         messages: [msg],
-        tools: [], // TODO support client-side tools.
+        tools: enabledFrontendToolDefinitions(tid),
         context: [], // TODO support client-side context.
       });
     },
@@ -108,18 +121,56 @@ export function useOnSubmit() {
 }
 
 /**
- * A hook for determining whether a thread has an in-flight run.
+ * A hook for asking a question of the current thread again, with its files.
+ *
+ * @returns A function which starts a new run for the question.
+ */
+export function useAskAgain(): (question: agui.UserMessage) => void {
+  const { thread } = useChatConfig();
+
+  // A failure shows up in the chat and as a toast, so the promise is not used.
+  const { mutate: createRun } = useMutation(createRunMutation);
+
+  return (question) => {
+    if (thread) {
+      createRun({
+        threadId: thread.id,
+        messages: [{ ...question, id: crypto.randomUUID() }],
+        tools: enabledFrontendToolDefinitions(thread.id),
+        context: [],
+      });
+    }
+  };
+}
+
+/**
+ * A hook which returns the current time, updated every second while active.
+ *
+ * @param active - Whether the clock runs.
+ *
+ * @returns The time in epoch milliseconds.
+ */
+export function useNow(active: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    setNow(Date.now());
+    const intervalId = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(intervalId);
+  }, [active]);
+  return now;
+}
+
+/**
+ * A hook which returns the ids of the threads with an in-flight run.
  *
  * A run is in-flight while the `createRunMutation` is pending, which spans
  * from message submit until the response stream completes.
- *
- * @param threadId - The id of the thread to check, if any.
- *
- * @returns `true` if the given thread currently has a pending run.
  */
-export function useIsRunning(threadId: string | undefined): boolean {
-  // Collect the thread ids of all currently pending runs.
-  const pendingThreadIds = useMutationState({
+function useRunningThreadIds(): readonly (string | undefined)[] {
+  return useMutationState({
     filters: { mutationKey: ['thread', 'run'], status: 'pending' },
     select: (mutation) => {
       const variables = mutation.state.variables as
@@ -128,9 +179,75 @@ export function useIsRunning(threadId: string | undefined): boolean {
       return variables?.threadId;
     },
   });
+}
 
-  // The thread is running if its id is among the pending runs.
-  return threadId !== undefined && pendingThreadIds.includes(threadId);
+/**
+ * A hook for determining whether a thread has an in-flight run.
+ *
+ * @param threadId - The id of the thread to check, if any.
+ *
+ * @returns `true` if the given thread currently has a pending run.
+ */
+export function useIsRunning(threadId: string | undefined): boolean {
+  const runningThreadIds = useRunningThreadIds();
+  return threadId !== undefined && runningThreadIds.includes(threadId);
+}
+
+/**
+ * The status to show for a thread in a list of threads.
+ */
+export type ThreadStatus = 'running' | ThreadMarker;
+
+/**
+ * A hook which returns a function to look up the status of any thread.
+ *
+ * Only runs started in the current browser session have a status.
+ */
+export function useThreadStatus(): (
+  threadId: string,
+) => ThreadStatus | undefined {
+  const runningThreadIds = useRunningThreadIds();
+  const markers = useAtomValue(threadMarkersAtom);
+  return (threadId) =>
+    runningThreadIds.includes(threadId) ? 'running' : markers.get(threadId);
+}
+
+/**
+ * A hook that becomes `true` once `active` has stayed true for `delayMs`.
+ *
+ * The flag starts `false`, flips to `true` after the delay elapses while
+ * active, and resets to `false` whenever `active` becomes false. It is used to
+ * surface a reassuring message only once a run has been going long enough to
+ * warrant one, rather than immediately.
+ *
+ * @param active - Whether the delay timer should be running.
+ *
+ * @param delayMs - The delay, in milliseconds, before the flag becomes true.
+ *
+ * @returns `true` once `active` has been continuously true for `delayMs`.
+ */
+export function useDelayedFlag(active: boolean, delayMs: number): boolean {
+  const [elapsed, setElapsed] = useState(false);
+
+  useEffect(() => {
+    // Reset when inactive so the next run starts the delay from scratch.
+    if (!active) {
+      setElapsed(false);
+      return;
+    }
+
+    // Flip the flag once the delay has passed while active.
+    setElapsed(false);
+    const timeoutId = setTimeout(() => {
+      setElapsed(true);
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, [active, delayMs]);
+
+  return elapsed;
 }
 
 /**

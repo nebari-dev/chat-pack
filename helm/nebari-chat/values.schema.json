@@ -86,6 +86,12 @@
           "type": "integer",
           "minimum": 0
         },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
+        },
         "image": {
           "type": "object",
           "properties": {
@@ -179,6 +185,34 @@
             }
           }
         },
+        "branding": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "logoUrl": {
+              "type": "string"
+            },
+            "logoUrlDark": {
+              "type": "string"
+            },
+            "faviconUrl": {
+              "type": "string"
+            },
+            "theme": {
+              "type": "object",
+              "properties": {
+                "light": {
+                  "$ref": "#/definitions/themeTokens"
+                },
+                "dark": {
+                  "$ref": "#/definitions/themeTokens"
+                }
+              }
+            }
+          }
+        },
         "nebariapp": {
           "$ref": "#/definitions/nebariapp"
         }
@@ -186,273 +220,15 @@
     }
   },
   "definitions": {
+    "themeTokens": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "nebariapp": {
       "type": "object",
-      "properties": {
-        "hostname": {
-          "type": "string",
-          "anyOf": [
-            { "maxLength": 0 },
-            { "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" }
-          ]
-        },
-        "serviceAccountName": {
-          "type": "string",
-          "minLength": 1
-        },
-        "routing": {
-          "type": "object",
-          "properties": {
-            "routes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/routeMatch"
-              }
-            },
-            "publicRoutes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/routeMatch"
-              }
-            },
-            "tls": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "annotations": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "auth": {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "provider": {
-              "type": "string",
-              "enum": ["keycloak", "generic-oidc"]
-            },
-            "redirectURI": {
-              "type": "string"
-            },
-            "clientSecretRef": {
-              "type": "string"
-            },
-            "scopes": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "groups": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "provisionClient": {
-              "type": "boolean"
-            },
-            "enforceAtGateway": {
-              "type": "boolean"
-            },
-            "forwardAccessToken": {
-              "type": "boolean"
-            },
-            "denyRedirect": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/denyRedirectHeader"
-              }
-            },
-            "issuerURL": {
-              "type": "string"
-            },
-            "spaClient": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                },
-                "clientId": {
-                  "type": "string"
-                }
-              }
-            },
-            "deviceFlowClient": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "keycloakConfig": {
-              "type": "object",
-              "properties": {
-                "groups": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/definitions/keycloakGroup"
-                  }
-                },
-                "protocolMappers": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/definitions/keycloakProtocolMapperConfig"
-                  }
-                }
-              }
-            },
-            "tokenExchange": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                }
-              }
-            }
-          }
-        },
-        "gateway": {
-          "type": "string",
-          "enum": ["public", "internal"]
-        },
-        "landingPage": {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "displayName": {
-              "type": "string",
-              "maxLength": 64
-            },
-            "description": {
-              "type": "string",
-              "maxLength": 256
-            },
-            "icon": {
-              "type": "string"
-            },
-            "category": {
-              "type": "string"
-            },
-            "priority": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 1000
-            },
-            "externalUrl": {
-              "type": "string"
-            },
-            "healthCheck": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                },
-                "path": {
-                  "type": "string"
-                },
-                "port": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 65535
-                },
-                "intervalSeconds": {
-                  "type": "integer",
-                  "minimum": 10,
-                  "maximum": 300
-                },
-                "timeoutSeconds": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 30
-                }
-              }
-            }
-          }
-        }
-      },
-      "required": ["hostname"]
-    },
-    "routeMatch": {
-      "type": "object",
-      "properties": {
-        "pathPrefix": {
-          "type": "string",
-          "pattern": "^/.*"
-        },
-        "pathType": {
-          "type": "string",
-          "enum": ["PathPrefix", "Exact"]
-        }
-      },
-      "required": ["pathPrefix"]
-    },
-    "denyRedirectHeader": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "type": {
-          "type": "string",
-          "enum": ["Exact", "Prefix", "Suffix", "RegularExpression"]
-        },
-        "value": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": ["name", "value"]
-    },
-    "keycloakGroup": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "members": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": ["name"]
-    },
-    "keycloakProtocolMapperConfig": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "protocolMapper": {
-          "type": "string",
-          "minLength": 1
-        },
-        "config": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        }
-      },
-      "required": ["name", "protocolMapper"]
+      "additionalProperties": true
     }
   }
 }

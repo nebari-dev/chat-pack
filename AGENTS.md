@@ -8,13 +8,13 @@ Nebari Chat Pack is a drop-in chat application for [Nebari](https://www.nebari.d
 
 - `frontend/` — React + Vite chat UI, authenticates via Keycloak. Image: `quay.io/nebari/nebari-chat-frontend`.
 - `backend/` — A thin extension of [Ravnar](https://github.com/nebari-dev/ravnar) (an agent server that speaks the [AG-UI](https://docs.ag-ui.com/introduction) protocol plus thread-history endpoints). Image: `quay.io/nebari/nebari-chat-backend`.
-- `helm/nebari-chat/` — Umbrella Helm chart that deploys the frontend and pulls in the upstream `ravnar` chart for the backend, wiring both into Nebari's Keycloak for SSO.
+- `helm/nebari-chat/` — Umbrella Helm chart that deploys the frontend and pulls in the upstream `ravnar` chart for the backend, wiring both into Nebari's Keycloak for SSO. Also depends on the `nebari-app` library chart, which supplies the `NebariApp` CR template.
 
 The frontend is just an AG-UI client; the backend is just Ravnar with a Keycloak authenticator and a set of agents declared in `config.yml`. Most "add a feature" work lands in one of those two seams.
 
 ## Frontend (`frontend/`)
 
-React 19 + TypeScript + Vite, TanStack Router (file-based) + TanStack Query, shadcn/ui (new-york style) + Tailwind v4, Biome for lint/format.
+React 19 + TypeScript + Vite, TanStack Router (file-based) + TanStack Query, the [Nebari design system](https://github.com/nebari-dev/nebari-design) (a shadcn registry built on Base UI) + Tailwind v4, Biome for lint/format.
 
 ### Commands (run from `frontend/`)
 
@@ -37,9 +37,13 @@ Data flows through clearly separated layers — keep new code in the matching la
 - `src/queries/` — TanStack Query mutation/query factories built on top of `api/`.
 - `src/context/` — React contexts (`AppConfigContext` for available agents, `ChatConfigContext` for the current thread/agent/detail) plus `permissions`. Consumed via hooks like `useAgents()`, `useChatConfig()` that throw if used outside their provider.
 - `src/routes/` — TanStack Router routes. `_authenticated.tsx` is the auth-guarded layout; routes under `_authenticated/` require login.
-- Feature folders: `src/chat/`, `src/home/`, `src/sidebar/`, `src/history/` hold the UI for each area.
+- Feature folders: `src/chat/`, `src/home/`, `src/sidebar/`, `src/history/`, `src/directory/` (the Agents page), `src/header/` hold the UI for each area. `src/agents/` holds what they share about agents: names, icons, search, and browser-saved pins.
+- `src/store/` — Jotai atoms for client-only state: pins and tool toggles, plus session-only state the backend does not store, such as run outcomes and step times (`runs.ts`).
+- The chat renders turns, not messages. `src/chat/turns.ts` groups a question with its steps (tool calls and reasoning) and answer, and derives their status. Keep that logic there, where it is unit tested.
+- The backend cannot search or filter threads. The history page and header search load every thread (`allThreadsQuery`) and do it in the browser, through `src/history/rows.ts`.
+- New chats start on the home route (`/`), which holds the composer and agent picker. `/chat` only shows an existing thread and redirects home without one.
 
-**Generated files — never hand-edit:** `src/routeTree.gen.ts` (TanStack Router plugin) and `src/components/ui/*` (shadcn). Biome is configured to ignore all of these.
+**Generated files — never hand-edit:** `src/routeTree.gen.ts` (TanStack Router plugin) and `src/components/ui/*` (Nebari/shadcn registry). Biome is configured to ignore all of these.
 
 ### Conventions
 
@@ -49,7 +53,8 @@ Data flows through clearly separated layers — keep new code in the matching la
 - Files prefixed with the OpenTeams copyright banner (see any existing file).
 - Feature-folder files use lowercase single-word names (`assistantmessage.tsx`, `pagenav.tsx`); barrels (`index.ts`) exist per layer (`api/`, `queries/`, `context/`, `auth/`), not per component. Match the local folder's pattern rather than renaming.
 - **Tailwind v4** via `@tailwindcss/vite` — there is no `tailwind.config.*`; configuration lives in `src/main.css`.
-- **shadcn/ui** (new-york style) components in `src/components/ui/` are vendored — add new ones with `npx shadcn add <component>` and don't hand-edit them (Biome ignores `src/components/ui/*`).
+- **Nebari design system** components in `src/components/ui/` are vendored from the `@nebari` shadcn registry (registered in `components.json`) — add or update them with `npx shadcn add @nebari/<name>` and don't hand-edit them (Biome ignores `src/components/ui/*`). They are built on **Base UI**, not Radix: compose with the `render` prop (`<Button render={<Link … />}>`), not `asChild`, and customize at the call site via `className`. For anything the registry lacks, fall back to upstream shadcn (`components.json` uses the Base UI `base-vega` style; currently `separator`, `toggle`, `toggle-group` and `input-group`) or an app-owned component outside `ui/` (e.g. `src/components/avatar.tsx`). `src/hooks/use-theme-preference.ts` and `src/hooks/theme-provider.tsx` are registry-owned too.
+- **Theme:** the top of `src/main.css` is written by `npx shadcn add @nebari/theme` — don't edit it (Biome formatting is off for that file so re-applying the theme stays a no-op). App-owned styles live in the section below it. Style with the Nebari semantic tokens (`bg-primary`, `text-muted-foreground`, `border-border`, …), never raw colors or app-invented brand tokens: operators rebrand by overriding those same tokens through `branding.theme` in `/config.json`, allow-listed by `THEME_TOKENS` in `src/config/index.ts`.
 - **Zod** schemas describe payloads coming from the AG-UI/Ravnar backend; parse at the API boundary (`src/api/`) rather than re-validating downstream.
 - Components do one thing and stay small. Prefer hooks/queries for server data over prop-drilling, give each component its own file, hoist event handlers and non-trivial JSX (ternaries, `.map()`s) to named `const`s in the component body, and comment the *why* behind non-obvious choices.
 - Auth: `keycloak-js`, configured at **runtime** from `public/keycloak-config.json` (not build-time). Set `VITE_AUTH_ENABLED=false` in `.env` to bypass auth locally. Copy `.env.example` → `.env` and set `VITE_API_URL` to your Ravnar backend.
@@ -86,7 +91,14 @@ The backend image (`backend/Dockerfile`) is a multi-stage uv build running as us
 
 ## Helm (`helm/nebari-chat/`)
 
-Umbrella chart depending on the upstream `ravnar` chart (`Chart.yaml` → `oci://quay.io/nebari/charts`). Top-level values bridge both services: `keycloak.url`/`keycloak.realm`, `frontend.nebariapp.hostname`, `backend.nebariapp.hostname`, `frontend.enabled`, and `config.inline` (Ravnar config merged into the backend's `config.yml`). `Chart.yaml` `version`/`appVersion` are placeholders set by CI at release time. See `values.yaml` and `values.schema.json`.
+Umbrella chart with two dependencies, both from `oci://quay.io/nebari/charts`, both pinned to exact versions in `Chart.yaml` and bumped by hand (Dependabot does not cover the `helm` ecosystem in this repo):
+
+- `ravnar` is an **application** subchart. It renders the backend Deployment and Service, the bundled PostgreSQL StatefulSet, Service, and Secret, and the storage PVC. Its values live under `ravnar.*` (note that `backend.nebariapp.*` is *not* ravnar's values surface: it is parent-owned and feeds the `NebariApp` CR). Its own ConfigMap and Ingress templates stay suppressed by this chart's values (`ravnar.config.existingConfigMap.name`, `ravnar.ingress.enabled: false`).
+- `nebari-app` is a **library** chart. It renders no resources of its own and ships no values; it contributes the `nebari-app.nebariApp` template that `templates/nebariapp.yaml` wraps to emit each `NebariApp` CR. Treat a version bump as a change to the values surface, not just to the rendered output: it can change how `*.nebariapp` values are interpreted. The `0.1.0` to `0.1.1` bump on this branch is the example, moving `spec.service` from parent-side `mergeOverwrite` to templated strings in `values.yaml`.
+
+`templates/nebariapp.yaml` also emits the release Namespace carrying `nebari.dev/managed: "true"`, which is what makes the operator reconcile these resources at all. The library chart deliberately does not template that label, so it has to live here.
+
+Top-level values bridge both services: `keycloak.url`/`keycloak.realm`, `frontend.nebariapp.hostname`, `backend.nebariapp.hostname`, `frontend.enabled`, and `config.inline` (Ravnar config merged into the backend's `config.yml`). `Chart.yaml` `version`/`appVersion` are placeholders set by CI at release time. See `values.yaml` and `values.schema.json`.
 
 ## Release process
 
