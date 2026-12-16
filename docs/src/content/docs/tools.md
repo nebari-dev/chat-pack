@@ -76,6 +76,9 @@ Then call `add_ticket_tools(agent, base_url=...)` from your factory, exactly as 
 factories call `add_database_tools` and `add_visualization_tools`. See
 [Agents & models](/agents/#adding-your-own-agent).
 
+The UI builds a label from the function name, such as "Lookup ticket". To use your own wording, add
+the name to `frontend/src/chat/toollabels.ts`.
+
 ## Client-side tools
 
 Registered in

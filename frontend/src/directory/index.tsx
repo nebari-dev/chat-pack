@@ -7,14 +7,7 @@ import type { ReactNode } from 'react';
 
 import { useRef, useState } from 'react';
 
-import {
-  filterAgents,
-  getAgentToolCount,
-  pickAgents,
-  usePinnedAgents,
-} from '@/agents';
-
-import type * as api from '@/api';
+import { filterAgents, pickAgents, usePinnedAgents } from '@/agents';
 
 import {
   InputGroup,
@@ -24,14 +17,10 @@ import {
 
 import { useAgents } from '@/context';
 
-import { AgentRow } from './agentrow';
+import { AgentsTable } from './agentstable';
 import { FilterButton } from './filterbutton';
+import { type FilterId, getFilters } from './filters';
 import { usePinToggle } from './hooks';
-
-/**
- * The ids of the agent filters.
- */
-type FilterId = 'all' | 'pinned' | 'tools' | 'no-tools';
 
 /**
  * A React component that renders the page for browsing all agents.
@@ -44,26 +33,12 @@ export function Directory(): ReactNode {
   const mainRef = useRef<HTMLElement>(null);
   const togglePin = usePinToggle(mainRef);
 
-  // The agent API has no category, so whether an agent brings its own tools
-  // stands in for the design's split between data agents and general models.
-  const filters: {
-    id: FilterId;
-    label: string;
-    test: (agent: api.AgentConfig) => boolean;
-  }[] = [
-    { id: 'all', label: 'All', test: () => true },
-    { id: 'pinned', label: 'Pinned', test: (a) => pinnedIds.includes(a.id) },
-    { id: 'tools', label: 'With tools', test: (a) => getAgentToolCount(a) > 0 },
-    {
-      id: 'no-tools',
-      label: 'Without tools',
-      test: (a) => getAgentToolCount(a) === 0,
-    },
-  ];
+  const filters = getFilters(agents, pinnedIds);
   const filter = filters.find(({ id }) => id === filterId)!;
   const matches = filterAgents(agents, query).filter(filter.test);
-  const pinned = pickAgents(matches, pinnedIds);
-  const others = matches.filter((agent) => !pinnedIds.includes(agent.id));
+
+  // Pinned agents come first. The set drops their second appearance.
+  const sorted = [...new Set([...pickAgents(matches, pinnedIds), ...matches])];
 
   const filterButtons = filters.map(({ id, label, test }) => (
     <FilterButton
@@ -75,32 +50,6 @@ export function Directory(): ReactNode {
     />
   ));
 
-  const renderGroup = (
-    id: string,
-    label: string,
-    items: readonly api.AgentConfig[],
-  ) =>
-    items.length > 0 ? (
-      <section aria-labelledby={id} className="group/section">
-        <h2
-          id={id}
-          className="px-4 pt-3 pb-1 text-[13px] leading-4 font-medium tracking-[0.3px] text-muted-foreground-strong uppercase"
-        >
-          {label}
-        </h2>
-        <ul>
-          {items.map((agent) => (
-            <AgentRow
-              key={agent.id}
-              agent={agent}
-              pinned={pinnedIds.includes(agent.id)}
-              onTogglePin={() => togglePin(agent)}
-            />
-          ))}
-        </ul>
-      </section>
-    ) : null;
-
   let emptyText: string | null = null;
   if (agents.length === 0) {
     emptyText = 'No agents available. Contact an administrator to add one.';
@@ -109,11 +58,12 @@ export function Directory(): ReactNode {
       ? `No agents match “${query.trim()}”.`
       : 'No agents here yet.';
   }
-  const list = emptyText ? null : (
-    <div className="overflow-hidden rounded-lg border border-border bg-card pt-1">
-      {renderGroup('agents-pinned', 'Pinned', pinned)}
-      {renderGroup('agents-all', 'All agents', others)}
-    </div>
+  const table = emptyText ? null : (
+    <AgentsTable
+      agents={sorted}
+      pinnedIds={pinnedIds}
+      onTogglePin={togglePin}
+    />
   );
 
   return (
@@ -149,7 +99,7 @@ export function Directory(): ReactNode {
           {filterButtons}
         </fieldset>
       </div>
-      {list}
+      {table}
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {emptyText}
       </p>

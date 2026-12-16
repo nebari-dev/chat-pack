@@ -36,7 +36,8 @@ The frontend container serves its own `/healthz` from nginx.
 | `GET` | `/api/user` | `{ id, permissions, data }` for the caller. |
 | `GET` | `/api/agents` | The agents from `config.yml`: `[{ id, capabilities, quickPrompts }]`. |
 
-`capabilities.identity` (`name`, `provider`, `description`) is what the picker renders;
+`capabilities.identity` (`name`, `provider`, `description`) is what the picker renders, and
+`capabilities.identity.metadata.category` (`data` or `general`) sets the label on the Agents page;
 `quickPrompts` are the suggestions the home page shows a user with no chats yet, each `{ title, description?,
 prompt }`.
 

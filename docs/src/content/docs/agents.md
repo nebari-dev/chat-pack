@@ -67,6 +67,11 @@ agents:
             name: "Chat Agent (Claude Sonnet 4.6)"
             provider: "Anthropic"
             description: "A general-purpose chat agent."
+            metadata:
+              category: general                 # optional: general or data
+        quick_prompts:                          # optional
+          - title: "Plan a project"
+            prompt: "Help me break a project into steps."
 ```
 
 - **`cls_or_fn`** may be a class *or* a factory function — anything importable that returns a
@@ -74,8 +79,20 @@ agents:
 - **`{{ VAR }}`** placeholders are resolved from the backend process environment, so secrets stay
   out of the config. Under Helm they must be escaped — see
   [Install](/getting-started/#install).
-- **`capabilities.identity`** is what the UI shows in the agent picker and the home page. Give
-  each agent a name a user would recognize.
+- **`capabilities.identity`** is what the UI shows in the agent picker, the Agents page, and the home
+  page. Give each agent a name a user would recognize.
+- **`capabilities.identity.metadata.category`** is `data` for an agent that answers from a data source
+  or `general` for a plain model. The Agents page labels agents as "Data agent" or "General model" and
+  filters by it. If no agent declares a category, the page filters by whether agents have tools.
+- **`quick_prompts`** are the questions the home page suggests to a user with no chats yet. Each has a
+  `title` and a `prompt`. The page shows up to three, starting with the pinned agents.
+
+> **Setting `capabilities` turns off tool detection.** Without it, Ravnar reads the name,
+> description, and tools from the pydantic-ai agent. With it, the UI knows only what you list, so an
+> agent with tools shows "No tools". To add a category to an agent with tools, extend the detected
+> capabilities in your factory, as
+> [`demo_agents/_data_agent.py`](https://github.com/nebari-dev/nebari-chat-pack/blob/main/backend/src/ravnar_nebari_chat/demo_agents/_data_agent.py)
+> does.
 
 At least one static agent must be configured, or `agents.dynamic.enabled` must be `true`;
 otherwise the server refuses to start. With neither set, Ravnar falls back to a single `default`
@@ -85,7 +102,8 @@ placeholder agent that only replies with a canned message.
 
 Two agent factories ship in the package as worked examples of the pattern. Both take a
 pydantic-ai `agent` plus a `database_url`, attach a system prompt, and register the database and
-visualization tools described in [Tools](/tools/):
+visualization tools described in [Tools](/tools/). Both also set a description, quick prompts, and the
+`data` category. Set `description` on the `pydantic_ai.Agent` to replace the built-in one:
 
 | Factory | What the agent does |
 | --- | --- |

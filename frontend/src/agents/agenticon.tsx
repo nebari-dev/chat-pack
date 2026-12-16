@@ -9,7 +9,7 @@ import type * as api from '@/api';
 
 import { cn } from '@/lib/utils';
 
-import { getAgentToolCount } from './format';
+import { getAgentCategory, getAgentToolCount } from './format';
 
 /**
  * The props for the `AgentIcon` component.
@@ -29,12 +29,15 @@ type AgentIconProps = {
 /**
  * A React component that renders the icon for an agent.
  *
- * The agent API has no category, so whether the agent brings its own tools
- * stands in for the design's split between data agents and general models.
+ * An agent that declares no category counts as a data agent if it brings its
+ * own tools.
  */
 export function AgentIcon(props: AgentIconProps): ReactNode {
   const { agent, className } = props;
-  const Icon = getAgentToolCount(agent) > 0 ? Database : Sparkles;
+  const category =
+    getAgentCategory(agent) ??
+    (getAgentToolCount(agent) > 0 ? 'data' : 'general');
+  const Icon = category === 'data' ? Database : Sparkles;
   return (
     <Icon
       aria-hidden="true"
