@@ -11,7 +11,7 @@ import type {
   RefObject,
 } from 'react';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getAgentName } from '@/agents';
 
@@ -26,6 +26,8 @@ import {
   InputGroupTextarea,
 } from '@/components/ui/input-group';
 
+import { toast } from '@/components/ui/toast';
+
 import {
   Tooltip,
   TooltipContent,
@@ -33,7 +35,7 @@ import {
 } from '@/components/ui/tooltip';
 
 import { useAgents, useChatConfig, useHasPermissions } from '@/context';
-import { notifyError } from '@/lib/notifications';
+import { DEFAULT_TOAST_DURATION, notifyError } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { abortRun } from '@/queries';
 
@@ -45,6 +47,8 @@ import { useIsRunning, useOnSubmit } from './hooks';
 
 import { ToolsMenu } from './toolsmenu';
 
+import { getUploadAccept, isAcceptedFile } from './uploads';
+
 /**
  * The props for the `ChatInput` component.
  */
@@ -54,10 +58,6 @@ type ChatInputProps = {
    */
   readonly textAreaRef: RefObject<HTMLTextAreaElement | null>;
 };
-
-// The `accept` value used for agents that accept generic document uploads,
-// and for agents that don't advertise any multimodal input capabilities.
-const DOCUMENT_ACCEPT = '.txt,.csv,.md';
 
 /**
  * A react component that renders the chat input box.
@@ -82,36 +82,10 @@ export function ChatInput(props: ChatInputProps): ReactNode {
   const agent = agents.find((a) => a.id === agentId);
   const agentName = agent ? getAgentName(agent) : agentId;
 
-  // Resolve the file-upload behavior from the agent's advertised AG-UI
-  // multimodal input capabilities: build the picker's `accept` value and
-  // decide whether to offer uploads at all.
-  const { uploadsAllowed, accept } = useMemo(() => {
-    const input = agent?.capabilities?.multimodal?.input;
-
-    // If the agent didn't advertise any input modalities, preserve the
-    // historical behavior: allow document uploads.
-    if (input === undefined) {
-      return { uploadsAllowed: true, accept: DOCUMENT_ACCEPT };
-    }
-
-    // Otherwise build the `accept` value from the enabled modalities.
-    const accepts: string[] = [];
-    if (input.image) {
-      accepts.push('image/*');
-    }
-    if (input.audio) {
-      accepts.push('audio/*');
-    }
-    if (input.video) {
-      accepts.push('video/*');
-    }
-    if (input.file) {
-      accepts.push(DOCUMENT_ACCEPT);
-    }
-
-    // Uploads are allowed only if at least one modality is enabled.
-    return { uploadsAllowed: accepts.length > 0, accept: accepts.join(',') };
-  }, [agent]);
+  // Resolve which files the agent accepts. Uploads are not offered at all for
+  // an agent that accepts none.
+  const accept = getUploadAccept(agent);
+  const uploadsAllowed = accept !== '';
 
   // Check file-related permissions.
   const canAttachFiles = useHasPermissions(['files:read', 'files:write']);
@@ -135,6 +109,28 @@ export function ChatInput(props: ChatInputProps): ReactNode {
 
   // Create the state to hold the files to upload.
   const [files, setFiles] = useState<readonly FileInfo[]>([]);
+
+  // Drop attached files that a newly picked agent does not accept, so they are
+  // not sent to it. This only runs when the accepted types change: a file that
+  // the user forced past the picker's filter is otherwise left alone.
+  const acceptRef = useRef(accept);
+  useEffect(() => {
+    if (acceptRef.current === accept) {
+      return;
+    }
+    acceptRef.current = accept;
+
+    const rejected = files.filter(({ file }) => !isAcceptedFile(file, accept));
+    if (rejected.length === 0) {
+      return;
+    }
+    setFiles(files.filter((info) => !rejected.includes(info)));
+    toast.add({
+      title: rejected.length === 1 ? 'File removed' : 'Files removed',
+      description: `${agentName} does not accept ${rejected.map(({ file }) => file.name).join(', ')}.`,
+      timeout: DEFAULT_TOAST_DURATION,
+    });
+  }, [accept, files, agentName]);
 
   // Create the state to track the submitting state.
   const [isSubmitting, setIsSubmitting] = useState(false);

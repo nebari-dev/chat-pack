@@ -6,7 +6,7 @@
 } from '@playwright/test';
 
 import { expectAccessible } from './a11y';
-import { MOCK_AGENT, mockApi, mockData } from './mocks';
+import { MOCK_AGENT, MOCK_USER, mockApi, mockData } from './mocks';
 
 // Build threads relative to the current time, since they are grouped by day.
 const daysAgo = (days: number) => {
@@ -217,6 +217,69 @@ test.describe('agent picker', () => {
       page.getByRole('button', { name: 'Agent: Data Agent' }),
     ).toBeVisible();
     await expect(composer).toHaveValue('My draft');
+  });
+
+  test('drops attached files the picked agent does not accept', async ({
+    page,
+  }) => {
+    const buildAgent = (name: string, input: Record<string, boolean>) => ({
+      id: name.toLowerCase(),
+      capabilities: { identity: { name }, multimodal: { input } },
+      quickPrompts: [],
+    });
+    await page.route(/\/api\/user$/, (route) =>
+      route.fulfill({
+        json: {
+          ...MOCK_USER,
+          permissions: [...MOCK_USER.permissions, 'files:read', 'files:write'],
+        },
+      }),
+    );
+    await mockData(page, {
+      agents: [
+        buildAgent('Vision', { image: true, pdf: true }),
+        buildAgent('Reader', { pdf: true }),
+        buildAgent('Texter', { image: false }),
+      ],
+    });
+    await page.goto('/?agentId=vision');
+
+    const pickAgent = async (name: string) => {
+      await page.getByRole('button', { name: /^Agent:/ }).click();
+      await page.getByRole('textbox', { name: 'Search agents' }).fill(name);
+      await page.keyboard.press('Enter');
+      await expect(
+        page.getByRole('button', { name: `Agent: ${name}` }),
+      ).toBeVisible();
+    };
+    const attach = page.getByRole('button', { name: 'Attach File' });
+    const image = page.getByRole('button', { name: 'Remove photo.png' });
+    const pdf = page.getByRole('button', { name: 'Remove report.pdf' });
+
+    await page.locator('input[type="file"]').setInputFiles([
+      { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('a') },
+      {
+        name: 'report.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('b'),
+      },
+    ]);
+    await expect(image).toBeVisible();
+    await expect(pdf).toBeVisible();
+
+    // A PDF agent keeps the PDF and says why the image is gone.
+    await pickAgent('Reader');
+    await expect(image).toBeHidden();
+    await expect(pdf).toBeVisible();
+    await expect(attach).toBeVisible();
+    await expect(
+      page.getByText('Reader does not accept photo.png.').first(),
+    ).toBeVisible();
+
+    // An agent that accepts no files keeps none and offers no uploads.
+    await pickAgent('Texter');
+    await expect(pdf).toBeHidden();
+    await expect(attach).toBeHidden();
   });
 
   test('saves pins in the browser', async ({ page }) => {
