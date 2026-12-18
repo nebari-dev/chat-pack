@@ -91,6 +91,42 @@ def test_a_secret_must_be_set_by_an_operator(
     assert "custom-helper" not in list_ids(client)
 
 
+def test_an_exported_agent_loads_from_the_config_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ravnar renders the strings of a config file as templates three times, and
+    # the UI escapes text for that when it exports an agent. If an upgrade of
+    # ravnar changes the count, change CONFIG_FILE_PASSES in the frontend's
+    # export.ts and both literals here and in export.test.ts.
+    escaped = "Say {{ '{{' }} '{{ '{{' }}' }} '{{ '{{' }} '{{ '{{' }}' }}' }} hi }}"
+    config = tmp_path / "ravnar.yml"
+    config.write_text(
+        f"""\
+agents:
+  static:
+    helper:
+      cls_or_fn: {FACTORY}
+      params:
+        name: Helper
+        model: llama3
+        baseUrl: http://localhost:11434/v1
+        authored: false
+        instructions: "{escaped}"
+"""
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("RAVNAR_CONFIG", str(config))
+    monkeypatch.setenv("RAVNAR_LOCAL_STORAGE", str(tmp_path / "storage"))
+
+    from _ravnar.config import Config
+
+    agent: Any = Config.parse().agents.static["helper"]()
+    assert agent._spec.instructions == "Say {{ hi }}"
+
+    with TestClient(Ravnar().app) as test_client:
+        (listed,) = test_client.get("/api/agents").raise_for_status().json()
+    assert "metadata" not in listed["capabilities"]["identity"]
+
+
 def test_snake_case_is_accepted(client: TestClient) -> None:
     response = register(client, model="llama3", base_url="http://localhost:11434/v1", effort_levels=[])
     assert "custom" not in response.raise_for_status().json()["capabilities"]

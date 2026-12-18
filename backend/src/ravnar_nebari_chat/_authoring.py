@@ -96,6 +96,9 @@ class AgentSpec(_Spec):
     description: str | None = None
     category: Literal["data", "general"] | None = None
     author: str | None = None
+    # Whether the UI treats the agent as one a user added, which they can delete. Turn it off for an agent that was
+    # moved to the config file.
+    authored: bool = True
 
     # A pydantic-ai model id, such as "openrouter:anthropic/claude-sonnet-5.5".
     model: str = pydantic.Field(min_length=1)
@@ -206,7 +209,7 @@ class AuthoredAgent(ChatAgent):
         self._spec = spec
 
     def _identity(self) -> ag_ui.core.IdentityCapabilities:
-        metadata: dict[str, Any] = {"authored": True}
+        metadata: dict[str, Any] = {"authored": True} if self._spec.authored else {}
         if self._spec.category is not None:
             metadata["category"] = self._spec.category
         if self._spec.author:
@@ -215,7 +218,7 @@ class AuthoredAgent(ChatAgent):
             name=self._spec.name,
             description=self._spec.description or None,
             type="pydantic-ai",
-            metadata=metadata,
+            metadata=metadata or None,
         )
 
     async def setup(self) -> None:  # type: ignore[override]

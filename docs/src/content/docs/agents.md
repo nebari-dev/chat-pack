@@ -262,7 +262,11 @@ Know these limits before you rely on it:
   browser. That browser registers the agent again the next time the author opens the app. Only
   that browser can edit it.
 
-For an agent that has to stay, copy it from JSON mode into `config.inline`.
+For an agent that has to stay, its author picks **Export** in the agent's menu and gives the YAML
+to an operator. The export comes in two forms, one for the chart's `config.inline` and one for a
+plain `config.yml`. Both escape `{{` and `{%` in the agent's text for the passes that file goes
+through, so paste the YAML as it is. The exported agent drops the `custom-` prefix from its id and
+sets `authored: false`, which stops the UI from offering to delete it.
 
 #### Secrets
 

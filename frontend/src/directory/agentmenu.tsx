@@ -3,7 +3,7 @@
 |----------------------------------------------------------------------------*/
 import { Link } from '@tanstack/react-router';
 
-import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { Ellipsis, FileCode, Pencil, Trash2 } from 'lucide-react';
 
 import type { ReactNode } from 'react';
 
@@ -30,6 +30,8 @@ import { useHasPermission } from '@/context';
 
 import { DeleteAgentDialog } from './deleteagentdialog';
 
+import { ExportAgentDialog } from './exportagentdialog';
+
 /**
  * The props for the `AgentMenu` component.
  */
@@ -38,8 +40,8 @@ type AgentMenuProps = {
 };
 
 /**
- * A React component that renders the edit and delete actions of an agent that
- * was added in the UI. It renders nothing for the agents of the deployment.
+ * A React component that renders the edit, export, and delete actions of an
+ * agent that was added in the UI. It renders nothing for the agents of the deployment.
  */
 export function AgentMenu(props: AgentMenuProps): ReactNode {
   const { agent } = props;
@@ -47,13 +49,15 @@ export function AgentMenu(props: AgentMenuProps): ReactNode {
   const canAuthor = useCanAuthorAgents();
   const hasDelete = useHasPermission('agents:delete');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
-  // Only the browser that wrote an agent has its settings to edit. Any user
+  // Only the browser that wrote an agent has its settings to edit or export. Any user
   // with the permission can delete an agent that was added in the UI.
-  const isMine = agent.id in authored;
+  const stored = authored[agent.id];
+  const isMine = stored !== undefined;
   const canEdit = canAuthor && isMine;
   const canDelete = hasDelete && (isMine || isAuthoredAgent(agent));
-  if (!canEdit && !canDelete) {
+  if (!isMine && !canDelete) {
     return null;
   }
 
@@ -65,6 +69,20 @@ export function AgentMenu(props: AgentMenuProps): ReactNode {
       <Pencil aria-hidden="true" className="size-4" />
       Edit
     </DropdownMenuItem>
+  ) : null;
+  const exportItem = isMine ? (
+    <DropdownMenuItem onClick={() => setIsExporting(true)}>
+      <FileCode aria-hidden="true" className="size-4" />
+      Export
+    </DropdownMenuItem>
+  ) : null;
+  const exportDialog = stored ? (
+    <ExportAgentDialog
+      agent={agent}
+      source={stored.source}
+      open={isExporting}
+      onClose={() => setIsExporting(false)}
+    />
   ) : null;
   const deleteItem = canDelete ? (
     <DropdownMenuItem variant="destructive" onClick={() => setIsDeleting(true)}>
@@ -87,10 +105,12 @@ export function AgentMenu(props: AgentMenuProps): ReactNode {
         <DropdownMenuPortal>
           <DropdownMenuContent align="end" className="w-36">
             {editItem}
+            {exportItem}
             {deleteItem}
           </DropdownMenuContent>
         </DropdownMenuPortal>
       </DropdownMenu>
+      {exportDialog}
       <DeleteAgentDialog
         agent={agent}
         open={isDeleting}
