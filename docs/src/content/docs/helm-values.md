@@ -30,6 +30,8 @@ The chart refuses to render without these three:
 | `keycloak.url` | `""` | See above. Required. |
 | `keycloak.realm` | `nebari` | Realm for both halves. |
 | `keycloak.clientId` | `""` | The SPA client id the browser uses. Empty derives `<namespace>-<frontend-component-name>-spa`, which matches the client the nebari-operator provisions from `frontend.nebariapp.auth.spaClient`. |
+| `keycloak.agentAuthorGroups` | `[]` | Keycloak groups whose members can add, edit, and delete agents in the UI. Adding an agent runs code on the backend, so list only people you trust with that. Nobody can add agents while it is empty. A group can be given by name (`chat-authors`) or path (`/team/chat-authors`). |
+| `keycloak.groupsClaim` | `groups` | The access token claim that lists a user's groups. The client needs a group membership mapper for it. Set `realm_access.roles` to go by realm role, which Keycloak sends by default. |
 | `config.inline` | `{}` | Backend Ravnar config, merged into the rendered `config.yml`. See [Backend config](#backend-config). |
 | `nameOverride` / `fullnameOverride` | `""` | Standard Helm name overrides. |
 

@@ -1,13 +1,22 @@
 /*-----------------------------------------------------------------------------
 | Copyright (c) 2025-present, OpenTeams Inc.
 |----------------------------------------------------------------------------*/
-import { Search } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+
+import { Plus, Search } from 'lucide-react';
 
 import type { ReactNode } from 'react';
 
 import { useRef, useState } from 'react';
 
-import { filterAgents, pickAgents, usePinnedAgents } from '@/agents';
+import {
+  filterAgents,
+  pickAgents,
+  useCanAuthorAgents,
+  usePinnedAgents,
+} from '@/agents';
+
+import { Button } from '@/components/ui/button';
 
 import {
   InputGroup,
@@ -32,6 +41,14 @@ export function Directory(): ReactNode {
   const [filterId, setFilterId] = useState<FilterId>('all');
   const mainRef = useRef<HTMLElement>(null);
   const togglePin = usePinToggle(mainRef);
+
+  const canAuthor = useCanAuthorAgents();
+  const newAgentButton = canAuthor ? (
+    <Button render={<Link to="/agents/edit" />}>
+      <Plus aria-hidden="true" />
+      New agent
+    </Button>
+  ) : null;
 
   const filters = getFilters(agents, pinnedIds);
   const filter = filters.find(({ id }) => id === filterId)!;
@@ -71,12 +88,15 @@ export function Directory(): ReactNode {
       ref={mainRef}
       className="flex min-w-0 grow flex-col gap-4 overflow-y-auto p-4 sm:p-6"
     >
-      <div className="flex flex-col gap-0.5">
-        <h1 className="text-xl leading-7 font-semibold">Agents</h1>
-        <p className="text-sm text-muted-foreground">
-          {agents.length} {agents.length === 1 ? 'agent' : 'agents'} you can
-          chat with. Pin the ones you use most to keep them in the sidebar.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="text-xl leading-7 font-semibold">Agents</h1>
+          <p className="text-sm text-muted-foreground">
+            {agents.length} {agents.length === 1 ? 'agent' : 'agents'} you can
+            chat with. Pin the ones you use most to keep them in the sidebar.
+          </p>
+        </div>
+        {newAgentButton}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <InputGroup className="h-8 w-full bg-background shadow-none sm:w-80 dark:bg-background">

@@ -246,6 +246,45 @@ leave it empty unless you have a reason to widen it, since a dynamic agent is us
 configuration running in your backend. The frontend surfaces the flag as
 `dynamicAgentsEnabled` from `GET /api/config`.
 
+### Adding agents in the UI
+
+With dynamic agents on, members of the groups in `keycloak.agentAuthorGroups` get a **New agent**
+button on the Agents page. The form sets the model, instructions, tools, MCP servers, suggested
+prompts, and model settings. A JSON mode takes any agent in the same `cls_or_fn` and `params`
+shape as this file.
+
+Know these limits before you rely on it:
+
+- An added agent is visible to every user.
+- Ravnar keeps added agents in memory. They are gone after a restart, and with more than one
+  backend replica an agent exists only on the pod that took the request.
+- Ravnar does not return how an agent was built, so its settings are saved in the author's
+  browser. That browser registers the agent again the next time the author opens the app. Only
+  that browser can edit it.
+
+For an agent that has to stay, copy it from JSON mode into `config.inline`.
+
+#### Secrets
+
+Keys and tokens are never typed into the form. A model provider's key comes from the variable
+pydantic-ai reads for it, such as `OPENROUTER_API_KEY`. A key for a custom endpoint or a token
+for an MCP server is referred to by name, and the backend reads it from an environment variable
+with the prefix `NEBARI_CHAT_SECRET_`. An author who enters `VLLM` gets the value of
+`NEBARI_CHAT_SECRET_VLLM`. The prefix keeps the form from reaching any other variable.
+
+```yaml
+ravnar:
+  extraEnv:
+    NEBARI_CHAT_SECRET_VLLM:
+      valueFrom:
+        secretKeyRef:
+          name: chat-agent-secrets
+          key: vllm
+```
+
+An author can send a named secret to any URL they enter, so set only the ones you would hand to
+every author.
+
 ## Authentication
 
 `security.authenticator` is what turns a Keycloak token into a Ravnar user. The pack ships one:
@@ -260,7 +299,8 @@ security:
 ```
 
 It builds a `BearerTokenAuthenticator` over an OIDC validator for
-`{keycloak_url}/realms/{realm}`, and grants every validated caller the full permission set. The
-Helm chart renders exactly this block from `keycloak.url` and `keycloak.realm`, so you normally
-never write it by hand. To run a narrower permission model, supply your own authenticator
-callable the same way. See [Architecture & auth](/architecture/#authentication).
+`{keycloak_url}/realms/{realm}`. Every validated caller can chat. Only members of the groups in
+`agent_author_groups` can add and delete agents, and nobody can while it is empty. The Helm
+chart renders this block from `keycloak.url`, `keycloak.realm`, `keycloak.agentAuthorGroups`, and
+`keycloak.groupsClaim`, so you normally never write it by hand. To run another permission model,
+supply your own authenticator callable the same way. See [Architecture & auth](/architecture/#authentication).

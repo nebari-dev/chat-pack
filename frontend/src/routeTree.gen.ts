@@ -13,6 +13,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAgentsRouteImport } from './routes/_authenticated/agents';
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat';
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history';
+import { Route as AuthenticatedAgentsEditRouteImport } from './routes/_authenticated/agents_.edit';
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -43,6 +44,11 @@ const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AuthenticatedRoute,
 } as any);
+const AuthenticatedAgentsEditRoute = AuthenticatedAgentsEditRouteImport.update({
+  id: '/agents_/edit',
+  path: '/agents/edit',
+  getParentRoute: () => AuthenticatedRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute;
@@ -50,6 +56,7 @@ export interface FileRoutesByFullPath {
   '/agents': typeof AuthenticatedAgentsRoute;
   '/chat': typeof AuthenticatedChatRoute;
   '/history': typeof AuthenticatedHistoryRoute;
+  '/agents/edit': typeof AuthenticatedAgentsEditRoute;
 }
 export interface FileRoutesByTo {
   '/logout': typeof LogoutRoute;
@@ -57,6 +64,7 @@ export interface FileRoutesByTo {
   '/chat': typeof AuthenticatedChatRoute;
   '/history': typeof AuthenticatedHistoryRoute;
   '/': typeof AuthenticatedIndexRoute;
+  '/agents/edit': typeof AuthenticatedAgentsEditRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -66,12 +74,14 @@ export interface FileRoutesById {
   '/_authenticated/chat': typeof AuthenticatedChatRoute;
   '/_authenticated/history': typeof AuthenticatedHistoryRoute;
   '/_authenticated/': typeof AuthenticatedIndexRoute;
+  '/_authenticated/agents_/edit': typeof AuthenticatedAgentsEditRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: '/' | '/logout' | '/agents' | '/chat' | '/history';
+  fullPaths:
+    '/' | '/logout' | '/agents' | '/chat' | '/history' | '/agents/edit';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/logout' | '/agents' | '/chat' | '/history' | '/';
+  to: '/logout' | '/agents' | '/chat' | '/history' | '/' | '/agents/edit';
   id:
     | '__root__'
     | '/_authenticated'
@@ -79,7 +89,8 @@ export interface FileRouteTypes {
     | '/_authenticated/agents'
     | '/_authenticated/chat'
     | '/_authenticated/history'
-    | '/_authenticated/';
+    | '/_authenticated/'
+    | '/_authenticated/agents_/edit';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -131,6 +142,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryRouteImport;
       parentRoute: typeof AuthenticatedRoute;
     };
+    '/_authenticated/agents_/edit': {
+      id: '/_authenticated/agents_/edit';
+      path: '/agents/edit';
+      fullPath: '/agents/edit';
+      preLoaderRoute: typeof AuthenticatedAgentsEditRouteImport;
+      parentRoute: typeof AuthenticatedRoute;
+    };
   }
 }
 
@@ -139,6 +157,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute;
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute;
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute;
+  AuthenticatedAgentsEditRoute: typeof AuthenticatedAgentsEditRoute;
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -146,6 +165,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedAgentsEditRoute: AuthenticatedAgentsEditRoute,
 };
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

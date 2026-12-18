@@ -106,7 +106,9 @@ Uploading requires `files:read` and `files:write`; without them the UI hides att
 
 Ravnar permissions are `<resource>:<action>` over the resources `files`, `threads`, and `agents`,
 with actions `read`, `write`, and `delete`. The pack's Keycloak authenticator grants every
-validated caller the full set — a narrower model means supplying your own authenticator (see
+validated caller all of them except `agents:write` and `agents:delete`. Those two go only to
+members of the groups in the `keycloak.agentAuthorGroups` Helm value, and to nobody while it is
+empty. Any other model means supplying your own authenticator (see
 [Agents & models](/agents/#authentication)).
 
 `GET /api/user` reports what the caller has. The UI requires `threads:read`, `threads:write`,

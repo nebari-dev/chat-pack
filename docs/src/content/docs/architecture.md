@@ -83,8 +83,10 @@ against any realm.
 
 `security.authenticator` in the backend config builds a Ravnar `BearerTokenAuthenticator` over an
 OIDC validator for `{keycloak.url}/realms/{keycloak.realm}`. Every request is validated against
-the realm before it reaches an agent, and a validated caller is granted the full Ravnar
-permission set. Narrower authorization means supplying your own authenticator — see
+the realm before it reaches an agent. A validated caller can chat, manage their own threads, and
+upload files. Adding and deleting agents (`agents:write`, `agents:delete`) is granted only to
+members of the Keycloak groups in `keycloak.agentAuthorGroups`, because adding an agent imports
+and runs code on the backend. Any other model means supplying your own authenticator — see
 [Agents & models](/agents/#authentication).
 
 The backend's `NebariApp` carries **no auth block**, so the API hostname is not gated at the

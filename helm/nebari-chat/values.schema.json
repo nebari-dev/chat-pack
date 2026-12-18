@@ -27,6 +27,15 @@
         },
         "clientId": {
           "type": "string"
+        },
+        "agentAuthorGroups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "groupsClaim": {
+          "type": "string"
         }
       }
     },

@@ -14,6 +14,11 @@ keycloak:
   realm: "nebari"
   # -- The Keycloak client ID. If not set, a default is generated based on the release name
   clientId: ""
+  # -- The Keycloak groups whose members can add and delete agents in the UI. Adding an agent runs code on the
+  # backend, so keep this to people you trust with that. Nobody can add agents while it is empty
+  agentAuthorGroups: []
+  # -- The token claim that lists the groups of a user. Use "realm_access.roles" to go by realm role instead
+  groupsClaim: "groups"
 
 ravnar:
   image:

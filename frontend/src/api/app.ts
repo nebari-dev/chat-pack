@@ -111,3 +111,72 @@ export async function getAgents(): Promise<AgentConfig[]> {
   // Return the parsed result.
   return z.array(AgentConfigSchema).parse(await resp.json());
 }
+
+/**
+ * The schema for how the backend builds an agent: a factory to import and the
+ * params to call it with. A param can itself be a nested source.
+ *
+ * This is the same shape as an agent in the backend's `config.yml`.
+ */
+export const AgentSourceSchema = z.object({
+  cls_or_fn: z.string().min(1),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+
+/**
+ * A type alias for how the backend builds an agent.
+ */
+export type AgentSource = z.infer<typeof AgentSourceSchema>;
+
+/**
+ * Register a new agent on the server.
+ *
+ * Only available when dynamic agents are enabled. The server keeps these in
+ * memory, so they are gone after it restarts.
+ *
+ * @returns The config of the new agent.
+ */
+export async function registerAgent(
+  options: registerAgent.Options,
+): Promise<AgentConfig> {
+  // Fetch the resource.
+  const resp = await auth.fetch('/api/agents', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: options.id, agent: options.source }),
+  });
+
+  // Return the parsed result.
+  return AgentConfigSchema.parse(await resp.json());
+}
+
+/**
+ * The namespace for the `registerAgent` statics.
+ */
+export namespace registerAgent {
+  /**
+   * A type alias for the options to `registerAgent()`.
+   */
+  export type Options = {
+    /**
+     * The unique id for the new agent.
+     */
+    readonly id: string;
+
+    /**
+     * How the backend builds the agent.
+     */
+    readonly source: AgentSource;
+  };
+}
+
+/**
+ * Remove an agent that was registered with `registerAgent()`.
+ *
+ * @param agentId - The unique id of the agent.
+ */
+export async function unregisterAgent(agentId: string): Promise<void> {
+  await auth.fetch(`/api/agents/${encodeURIComponent(agentId)}`, {
+    method: 'DELETE',
+  });
+}

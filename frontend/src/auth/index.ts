@@ -31,13 +31,36 @@ export class FetchError extends Error {
   readonly statusText: string;
 
   /**
+   * The reason the server gave, if it sent one.
+   *
+   * Show it only where the user can act on it, such as a form the server
+   * rejected. It is not safe copy for a general error toast.
+   */
+  readonly detail: string | undefined;
+
+  /**
    * Construct a new `FetchError`.
    */
-  constructor(status: number, statusText: string) {
+  constructor(status: number, statusText: string, detail?: string) {
     super(`Fetch failure: ${status} ${statusText}`);
     this.name = 'FetchError';
     this.status = status;
     this.statusText = statusText;
+    this.detail = detail;
+  }
+}
+
+/**
+ * Read the reason from a failed response, which the backend sends as
+ * `{"detail": "..."}`. Validation errors send a list there, which is skipped.
+ */
+async function readDetail(resp: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await resp.json();
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    return typeof detail === 'string' ? detail : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -99,7 +122,7 @@ export async function fetch(
 
   // Guard against request failure.
   if (!resp.ok) {
-    throw new FetchError(resp.status, resp.statusText);
+    throw new FetchError(resp.status, resp.statusText, await readDetail(resp));
   }
 
   // Return the response.
