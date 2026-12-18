@@ -16,6 +16,8 @@ type WebToolProps = {
   readonly description: string;
   readonly tool: WebToolDraft;
   readonly maxUsesError: string | undefined;
+  /** Whether the model cannot run the tool. */
+  readonly disabled?: boolean;
   readonly onChange: (tool: WebToolDraft) => void;
 };
 
@@ -23,11 +25,14 @@ type WebToolProps = {
  * A React component that renders one web tool of the agent and its limits.
  */
 export function WebTool(props: WebToolProps): ReactNode {
-  const { label, description, tool, maxUsesError, onChange } = props;
+  const { label, description, tool, maxUsesError, disabled, onChange } = props;
+  // A tool the model cannot run shows as off, and keeps its settings in case
+  // the model changes back.
+  const enabled = tool.enabled && !disabled;
   const change = (changes: Partial<WebToolDraft>) =>
     onChange({ ...tool, ...changes });
 
-  const limits = tool.enabled ? (
+  const limits = enabled ? (
     <div className="ml-11 grid gap-4 sm:grid-cols-3">
       <TextField
         label="Allowed domains"
@@ -62,7 +67,8 @@ export function WebTool(props: WebToolProps): ReactNode {
       <SwitchField
         label={label}
         description={description}
-        checked={tool.enabled}
+        checked={enabled}
+        disabled={disabled}
         onChange={(enabled) => change({ enabled })}
       />
       {limits}

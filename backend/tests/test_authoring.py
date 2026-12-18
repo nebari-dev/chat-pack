@@ -37,10 +37,12 @@ def list_ids(client: TestClient) -> list[str]:
     return [agent["id"] for agent in client.get("/api/agents").raise_for_status().json()]
 
 
-def test_register_a_full_spec(client: TestClient) -> None:
+def test_register_a_full_spec(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Web search needs a provider that has it. The key is only read, not used.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "key")
     response = register(
         client,
-        **LOCAL,
+        model="openrouter:anthropic/claude-sonnet-4.6",
         description="Answers questions",
         category="general",
         author="ada",
@@ -48,7 +50,6 @@ def test_register_a_full_spec(client: TestClient) -> None:
         settings={"temperature": 0.2, "maxTokens": 500, "stopSequences": ["END"], "thinking": "low"},
         effortLevels=["low", "high"],
         webSearch={"allowedDomains": ["example.com"], "maxUses": 2},
-        webFetch=True,
         quickPrompts=[{"title": "Plan", "prompt": "Help me plan."}],
         retries=2,
         toolTimeout=30,
@@ -61,6 +62,32 @@ def test_register_a_full_spec(client: TestClient) -> None:
     assert agent["capabilities"]["custom"] == {"effortLevels": ["low", "high"]}
     assert agent["quickPrompts"] == [{"title": "Plan", "prompt": "Help me plan."}]
     assert "custom-helper" in list_ids(client)
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        (
+            {"model": "openrouter:anthropic/claude-sonnet-4.6", "webSearch": True, "imageGeneration": True},
+            "Image generation cannot be used with this model. It can use web search.",
+        ),
+        (
+            {**LOCAL, "webSearch": True, "imageGeneration": True},
+            "Web search and Image generation cannot be used with this model.",
+        ),
+        # No provider in the image has web fetch, so the form does not offer it.
+        ({**LOCAL, "webFetch": True}, "webFetch"),
+        ({**LOCAL, "webSearch": True}, "Web search cannot be used with this model. It has no built-in tools."),
+    ],
+)
+def test_a_built_in_tool_needs_a_model_that_has_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, params: dict[str, Any], message: str
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "key")
+    response = register(client, **params)
+    assert response.status_code == 422
+    assert message in response.json()["detail"]
+    assert "custom-helper" not in list_ids(client)
 
 
 def test_secrets_are_read_from_the_server(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

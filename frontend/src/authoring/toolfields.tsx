@@ -5,7 +5,11 @@ import { Plus } from 'lucide-react';
 
 import type { ReactNode } from 'react';
 
-import { EMPTY_MCP_SERVER, type McpServerDraft } from '@/agents';
+import {
+  EMPTY_MCP_SERVER,
+  getToolSupport,
+  type McpServerDraft,
+} from '@/agents';
 
 import { Button } from '@/components/ui/button';
 
@@ -22,6 +26,13 @@ import { WebTool } from './webtool';
  */
 export function ToolFields(props: DraftSectionProps): ReactNode {
   const { draft, errors, onChange } = props;
+
+  const tools = getToolSupport(draft);
+  const unsupported = tools.reason ? (
+    <p role="status" className="text-[13px] text-muted-foreground-strong">
+      {tools.reason}
+    </p>
+  ) : null;
 
   const setServers = (mcpServers: McpServerDraft[]) => onChange({ mcpServers });
   const servers = draft.mcpServers.map((server, index) => (
@@ -42,26 +53,22 @@ export function ToolFields(props: DraftSectionProps): ReactNode {
   return (
     <Section
       title="Tools"
-      description="What the agent can do besides answer. The built-in tools work only with models that support them."
+      description="What the agent can do besides answer. The built-in tools run at the model provider, so they depend on the model."
     >
+      {unsupported}
       <WebTool
         label="Web search"
         description="Look things up on the web."
         tool={draft.webSearch}
         maxUsesError={errors['webSearch.maxUses']}
+        disabled={!tools.webSearch}
         onChange={(webSearch) => onChange({ webSearch })}
-      />
-      <WebTool
-        label="Web fetch"
-        description="Read the pages behind links."
-        tool={draft.webFetch}
-        maxUsesError={errors['webFetch.maxUses']}
-        onChange={(webFetch) => onChange({ webFetch })}
       />
       <SwitchField
         label="Image generation"
         description="Create images and show them in the chat."
-        checked={draft.imageGeneration}
+        checked={draft.imageGeneration && tools.imageGeneration}
+        disabled={!tools.imageGeneration}
         onChange={(imageGeneration) => onChange({ imageGeneration })}
       />
       <Separator />

@@ -24,9 +24,10 @@ import pydantic_ai
 from _ravnar.schema import QuickPrompt
 from fastapi import HTTPException
 from pydantic.alias_generators import to_camel
-from pydantic_ai.capabilities import MCP, ImageGeneration, WebFetch, WebSearch
+from pydantic_ai.capabilities import MCP, ImageGeneration, WebSearch
 from pydantic_ai.exceptions import UserError
 from pydantic_ai.models import Model, infer_model
+from pydantic_ai.native_tools import AbstractNativeTool, ImageGenerationTool, WebSearchTool
 from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from ._chat_agent import DEFAULT_MAX_IMAGE_BYTES, ChatAgent
@@ -74,7 +75,7 @@ class McpServerSpec(_Spec):
 
 
 class WebToolSpec(_Spec):
-    """The limits for web search or web fetch."""
+    """The limits for web search."""
 
     allowed_domains: list[str] | None = None
     blocked_domains: list[str] | None = None
@@ -113,7 +114,6 @@ class AgentSpec(_Spec):
     effort_levels: list[ThinkingEffort] | None = None
 
     web_search: bool | WebToolSpec = False
-    web_fetch: bool | WebToolSpec = False
     image_generation: bool = False
     mcp_servers: list[McpServerSpec] = pydantic.Field(default_factory=list)
 
@@ -174,12 +174,34 @@ def _web_params(value: bool | WebToolSpec) -> dict[str, Any]:
     return {} if isinstance(value, bool) else value.model_dump(exclude_none=True)
 
 
-def _make_capabilities(spec: AgentSpec) -> list[Any]:
+def _check_built_in_tools(spec: AgentSpec, model: Model) -> None:
+    """Reject a built-in tool that the model cannot run.
+
+    These tools run at the model provider, and each provider has only some of them. pydantic-ai finds out on the
+    first request, so without this check the agent would be added and then fail in every chat.
+    """
+    wanted: list[tuple[str, type[AbstractNativeTool], bool]] = [
+        ("Web search", WebSearchTool, bool(spec.web_search)),
+        ("Image generation", ImageGenerationTool, spec.image_generation),
+    ]
+    supported = model.profile.get("supported_native_tools", frozenset())
+    missing = [label for label, tool, enabled in wanted if enabled and tool not in supported]
+    if not missing:
+        return
+
+    labels = {WebSearchTool: "web search", ImageGenerationTool: "image generation"}
+    available = sorted(label for tool, label in labels.items() if tool in supported)
+    offer = f"It can use {' and '.join(available)}." if available else "It has no built-in tools."
+    raise _reject(
+        f"{' and '.join(missing)} cannot be used with this model. {offer} Turn the tool off or pick another model."
+    )
+
+
+def _make_capabilities(spec: AgentSpec, model: Model) -> list[Any]:
+    _check_built_in_tools(spec, model)
     capabilities: list[Any] = []
     if spec.web_search:
         capabilities.append(WebSearch(**_web_params(spec.web_search)))
-    if spec.web_fetch:
-        capabilities.append(WebFetch(**_web_params(spec.web_fetch)))
     if spec.image_generation:
         capabilities.append(ImageGeneration())
     for server in spec.mcp_servers:
@@ -252,15 +274,16 @@ def make_authored_agent(**spec: Any) -> AuthoredAgent:
     except pydantic.ValidationError as error:
         raise _reject(_format_errors(error)) from error
 
+    model = _make_model(parsed)
     settings = parsed.settings.model_dump(exclude_none=True)
     agent: pydantic_ai.Agent = pydantic_ai.Agent(
-        _make_model(parsed),
+        model,
         name=parsed.name,
         description=parsed.description or None,
         instructions=parsed.instructions or None,
         model_settings=ModelSettings(**settings) if settings else None,  # type: ignore[typeddict-item]
         retries=parsed.retries,
         tool_timeout=parsed.tool_timeout,
-        capabilities=_make_capabilities(parsed),
+        capabilities=_make_capabilities(parsed, model),
     )
     return AuthoredAgent(agent, spec=parsed)

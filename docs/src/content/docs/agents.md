@@ -262,6 +262,11 @@ Know these limits before you rely on it:
   browser. That browser registers the agent again the next time the author opens the app. Only
   that browser can edit it.
 
+Web search and image generation run at the model provider, so they depend on the model. Through
+OpenRouter only web search is available. A direct OpenAI model (`openai:`) has both. A custom
+endpoint has neither. The form turns off a tool the chosen model cannot run, and the backend
+rejects it. MCP servers work with any model.
+
 For an agent that has to stay, its author picks **Export** in the agent's menu and gives the YAML
 to an operator. The export comes in two forms, one for the chart's `config.inline` and one for a
 plain `config.yml`. Both escape `{{` and `{%` in the agent's text for the passes that file goes

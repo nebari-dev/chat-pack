@@ -12,6 +12,7 @@ import {
   EMPTY_MCP_SERVER,
   EMPTY_QUICK_PROMPT,
   escapeTemplates,
+  getToolSupport,
   isValidAgentId,
   makeAgentId,
   parseDraft,
@@ -113,6 +114,33 @@ describe('validateDraft', () => {
   });
 });
 
+describe('getToolSupport', () => {
+  it('knows the tools of each provider', () => {
+    const support = (model: string, baseUrl = '') =>
+      getToolSupport({ model, baseUrl });
+    expect(support('openrouter:anthropic/claude-sonnet-4.6')).toMatchObject({
+      webSearch: true,
+      imageGeneration: false,
+    });
+    expect(support(' OpenAI:gpt-5.5')).toEqual({
+      webSearch: true,
+      imageGeneration: true,
+    });
+    expect(support('openai-chat:gpt-5.5').webSearch).toBe(false);
+    expect(support('llama3', 'http://host/v1')).toMatchObject({
+      webSearch: false,
+      imageGeneration: false,
+    });
+  });
+
+  it('leaves a provider it does not know to the backend', () => {
+    expect(getToolSupport({ model: 'newprovider:model', baseUrl: '' })).toEqual(
+      { webSearch: true, imageGeneration: true },
+    );
+    expect(getToolSupport({ model: '', baseUrl: '' }).reason).toBeUndefined();
+  });
+});
+
 describe('draftToParams', () => {
   it('leaves out everything that is blank', () => {
     expect(draftToParams(draft())).toEqual({
@@ -137,14 +165,6 @@ describe('draftToParams', () => {
         thinking: 'low',
         effortMode: 'custom',
         effortLevels: ['high', 'low'],
-        webSearch: {
-          enabled: true,
-          allowedDomains: 'a.com, b.com',
-          blockedDomains: '',
-          maxUses: '2',
-        },
-        webFetch: { ...EMPTY_DRAFT.webFetch, enabled: true },
-        imageGeneration: true,
         mcpServers: [
           {
             url: ' https://tools.example/mcp ',
@@ -177,9 +197,6 @@ describe('draftToParams', () => {
         thinking: 'low',
       },
       effortLevels: ['low', 'high'],
-      webSearch: { allowedDomains: ['a.com', 'b.com'], maxUses: 2 },
-      webFetch: true,
-      imageGeneration: true,
       mcpServers: [
         {
           url: 'https://tools.example/mcp',
@@ -199,6 +216,33 @@ describe('draftToParams', () => {
       'effortLevels',
       [],
     );
+  });
+
+  it('sends only the built-in tools the model can run', () => {
+    const tools = {
+      webSearch: {
+        enabled: true,
+        allowedDomains: 'a.com, b.com',
+        blockedDomains: '',
+        maxUses: '2',
+      },
+      imageGeneration: true,
+    };
+    const params = (changes: Partial<AgentDraft>) =>
+      draftToParams(draft({ ...tools, ...changes }));
+
+    expect(params({ model: 'openai:gpt-5.5' })).toMatchObject({
+      webSearch: { allowedDomains: ['a.com', 'b.com'], maxUses: 2 },
+      imageGeneration: true,
+    });
+
+    const openrouter = params({ model: 'openrouter:openai/gpt-5.5' });
+    expect(openrouter).toHaveProperty('webSearch');
+    expect(openrouter).not.toHaveProperty('imageGeneration');
+
+    const custom = params({ model: 'llama3', baseUrl: 'http://host/v1' });
+    expect(custom).not.toHaveProperty('webSearch');
+    expect(custom).not.toHaveProperty('imageGeneration');
   });
 
   it('drops a key secret that has no endpoint to go to', () => {

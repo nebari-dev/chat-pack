@@ -92,7 +92,6 @@ export const AgentDraftSchema = z.object({
   effortLevels: z.array(z.enum(EFFORT_LEVELS)),
 
   webSearch: WebToolDraftSchema,
-  webFetch: WebToolDraftSchema,
   imageGeneration: z.boolean(),
   mcpServers: z.array(McpServerDraftSchema),
 
@@ -158,7 +157,6 @@ export const EMPTY_DRAFT: AgentDraft = {
   effortMode: 'auto',
   effortLevels: [],
   webSearch: EMPTY_WEB_TOOL,
-  webFetch: EMPTY_WEB_TOOL,
   imageGeneration: false,
   mcpServers: [],
   quickPrompts: [],
@@ -255,6 +253,56 @@ function toList(text: string, separator: RegExp = /[\n,]/): string[] {
 }
 
 /**
+ * Which built-in tools a model can run, and why not if it cannot run all.
+ */
+export type ToolSupport = {
+  readonly webSearch: boolean;
+  readonly imageGeneration: boolean;
+  /** Says what is missing, for the form. Absent when nothing is. */
+  readonly reason?: string;
+};
+
+/**
+ * The built-in tools of each provider the backend ships with. They run at the
+ * provider, so a model has only the ones its provider offers.
+ */
+const PROVIDER_TOOLS: Record<string, ToolSupport> = {
+  openrouter: {
+    webSearch: true,
+    imageGeneration: false,
+    reason: 'Models through OpenRouter can search the web but not make images.',
+  },
+  openai: { webSearch: true, imageGeneration: true },
+  'openai-responses': { webSearch: true, imageGeneration: true },
+  'openai-chat': {
+    webSearch: false,
+    imageGeneration: false,
+    reason: 'This kind of OpenAI model has no built-in tools.',
+  },
+};
+
+/**
+ * Get the built-in tools the model of a draft can run.
+ *
+ * The backend makes the final check when the agent is saved. This lets the
+ * form turn a tool off before that. A provider that is not known here gets
+ * every tool, and the backend decides.
+ */
+export function getToolSupport(
+  draft: Pick<AgentDraft, 'model' | 'baseUrl'>,
+): ToolSupport {
+  if (draft.baseUrl.trim() !== '') {
+    return {
+      webSearch: false,
+      imageGeneration: false,
+      reason: 'A model on a custom endpoint has no built-in tools.',
+    };
+  }
+  const provider = draft.model.trim().split(':')[0].toLowerCase();
+  return PROVIDER_TOOLS[provider] ?? { webSearch: true, imageGeneration: true };
+}
+
+/**
  * Check the name of a secret on the server.
  *
  * Keys and tokens are never typed into the form. An operator sets them on the
@@ -326,10 +374,11 @@ export function validateDraft(draft: AgentDraft): DraftErrors {
     add('effortLevels', 'Pick at least one level.');
   }
 
-  for (const tool of ['webSearch', 'webFetch'] as const) {
-    if (draft[tool].enabled) {
-      add(`${tool}.maxUses`, checkNumber(draft[tool].maxUses, MAX_USES_RULE));
-    }
+  if (draft.webSearch.enabled && getToolSupport(draft).webSearch) {
+    add(
+      'webSearch.maxUses',
+      checkNumber(draft.webSearch.maxUses, MAX_USES_RULE),
+    );
   }
 
   draft.mcpServers.forEach((server, index) => {
@@ -369,7 +418,7 @@ function compact(values: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * Build the param for web search or web fetch.
+ * Build the param for web search.
  */
 function webToolParam(tool: WebToolDraft): unknown {
   if (!tool.enabled) {
@@ -420,6 +469,9 @@ export function draftToParams(
 
   const maxImageMb = toNumber(draft.maxImageMb);
 
+  // A tool the model cannot run is off in the form, whatever the draft holds.
+  const tools = getToolSupport(draft);
+
   return {
     ...compact({
       name: draft.name.trim(),
@@ -431,9 +483,9 @@ export function draftToParams(
       apiKeySecret: draft.baseUrl.trim() ? draft.apiKeySecret.trim() : '',
       instructions: draft.instructions.trim(),
       settings: Object.keys(settings).length > 0 ? settings : undefined,
-      webSearch: webToolParam(draft.webSearch),
-      webFetch: webToolParam(draft.webFetch),
-      imageGeneration: draft.imageGeneration || undefined,
+      webSearch: tools.webSearch ? webToolParam(draft.webSearch) : undefined,
+      imageGeneration:
+        (tools.imageGeneration && draft.imageGeneration) || undefined,
       mcpServers: draft.mcpServers.map((server) =>
         compact({
           url: server.url.trim(),
