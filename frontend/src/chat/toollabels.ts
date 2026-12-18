@@ -6,7 +6,8 @@
 // promise more than the name does, such as that a query is read-only.
 
 /**
- * What the demo agents' tools can do, for the tools menu.
+ * What the demo agents' tools and the tools of the model provider can do,
+ * for the tools menu.
  *
  * Browser tools are not here, since they define their own menu label.
  */
@@ -15,6 +16,8 @@ const ABILITIES: ReadonlyMap<string, string> = new Map([
   ['execute_query', 'Run queries'],
   ['create_chart', 'Draw charts'],
   ['create_map', 'Draw maps'],
+  ['web_search', 'Search the web'],
+  ['image_generation', 'Create images'],
 ]);
 
 /**

@@ -40,7 +40,7 @@ type ToolsMenuProps = {
  * A React component that renders the menu of tools the agent can use.
  *
  * Browser tools can be turned off for a chat. The backend has no way to turn
- * off the agent's own tools, so those only say that they are on.
+ * off the agent's own tools, so their switches are on and cannot be changed.
  */
 export function ToolsMenu(props: ToolsMenuProps): ReactNode {
   const { composerRef } = props;
@@ -74,8 +74,15 @@ export function ToolsMenu(props: ToolsMenuProps): ReactNode {
       name={name}
       summary={description}
       control={
-        <span className="shrink-0 text-xs text-muted-foreground">
-          Always on
+        // On and locked: the switch says the tool is in use, and that this is
+        // not a choice. A disabled switch gets no hover, so the wrapper has
+        // the reason.
+        <span title="Always on for this agent" className="flex shrink-0">
+          <Switch
+            aria-label={`${getToolAbility(name)}, always on for this agent`}
+            checked
+            disabled
+          />
         </span>
       }
     />

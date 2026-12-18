@@ -154,7 +154,15 @@ test.describe('chat page', () => {
     await page.goto('/?agentId=data-agent');
     await page.getByRole('button', { name: '3 tools' }).click();
     const menu = page.getByRole('dialog', { name: 'Tools for this chat' });
-    await expect(menu.getByText('Always on')).toHaveCount(2);
+    // The agent's own tools are on and cannot be turned off.
+    const locked = menu.getByRole('switch', {
+      name: /always on for this agent/,
+    });
+    await expect(locked).toHaveCount(2);
+    for (const tool of await locked.all()) {
+      await expect(tool).toBeChecked();
+      await expect(tool).toBeDisabled();
+    }
     const location = menu.getByRole('switch', { name: 'Use your location' });
     await expect(location).toBeChecked();
     await location.press('Space');
