@@ -27,8 +27,8 @@ import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
 
 import { cn } from '@/lib/utils';
-
 import { AgentMenu } from './agentmenu';
+import { CustomBadge } from './custombadge';
 
 /**
  * The badge text for each agent category.
@@ -72,11 +72,7 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   // Mark the agents users added, since they can change or go away.
   const authored = useAuthoredAgents();
   const customBadge =
-    agent.id in authored || isAuthoredAgent(agent) ? (
-      <Badge variant="outline" className="shrink-0">
-        Custom
-      </Badge>
-    ) : null;
+    agent.id in authored || isAuthoredAgent(agent) ? <CustomBadge /> : null;
 
   const category = getAgentCategory(agent);
   const categoryBadge = category ? (
