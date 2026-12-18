@@ -60,7 +60,7 @@ export function AgentsTable(props: AgentsTableProps): ReactNode {
           <TableHead>Agent</TableHead>
           {typeHead}
           <TableHead className="w-28 max-sm:hidden">Tools</TableHead>
-          <TableHead className="w-40">
+          <TableHead className="w-40 sm:w-52">
             <span className="sr-only">Actions</span>
           </TableHead>
         </TableRow>

@@ -39,7 +39,14 @@ const THEME_STORAGE_KEY = 'nebari-chat:themeMode';
 // every async data path surfaces a user-facing toast without per-call wiring.
 const client = new QueryClient({
   queryCache: new QueryCache({ onError: (error) => notifyError(error) }),
-  mutationCache: new MutationCache({ onError: (error) => notifyError(error) }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      // A form that shows the failure next to its fields opts out of the toast.
+      if (!mutation.meta?.showsOwnErrors) {
+        notifyError(error);
+      }
+    },
+  }),
 });
 
 // Create the main router object.

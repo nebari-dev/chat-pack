@@ -14,6 +14,8 @@ import {
   getAgentCategory,
   getAgentName,
   getAgentToolCount,
+  isAuthoredAgent,
+  useAuthoredAgents,
 } from '@/agents';
 
 import type * as api from '@/api';
@@ -25,6 +27,8 @@ import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
 
 import { cn } from '@/lib/utils';
+import { AgentMenu } from './agentmenu';
+import { CustomBadge } from './custombadge';
 
 /**
  * The badge text for each agent category.
@@ -65,6 +69,11 @@ export function AgentRow(props: AgentRowProps): ReactNode {
     </span>
   ) : null;
 
+  // Mark the agents users added, since they can change or go away.
+  const authored = useAuthoredAgents();
+  const customBadge =
+    agent.id in authored || isAuthoredAgent(agent) ? <CustomBadge /> : null;
+
   const category = getAgentCategory(agent);
   const categoryBadge = category ? (
     <Badge variant="secondary">{CATEGORY_LABELS[category]}</Badge>
@@ -79,7 +88,10 @@ export function AgentRow(props: AgentRowProps): ReactNode {
         <div className="flex items-center gap-3">
           <AgentIcon agent={agent} className="size-5" />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate font-medium">{name}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium">{name}</span>
+              {customBadge}
+            </span>
             {descriptionLine}
           </div>
         </div>
@@ -90,6 +102,7 @@ export function AgentRow(props: AgentRowProps): ReactNode {
       </TableCell>
       <TableCell>
         <div className="flex items-center justify-end gap-3">
+          <AgentMenu agent={agent} />
           <Button
             variant="ghost"
             size="icon-sm"

@@ -4,3 +4,6 @@ security:
     params:
       keycloak_url: '{{ required "keycloak.url is required" .Values.keycloak.url }}'
       realm: "{{ .Values.keycloak.realm }}"
+      # Values here are rendered as strings, so the list is sent comma-separated.
+      agent_author_groups: '{{ .Values.keycloak.agentAuthorGroups | join "," }}'
+      groups_claim: "{{ .Values.keycloak.groupsClaim }}"

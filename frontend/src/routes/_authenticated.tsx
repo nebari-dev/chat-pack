@@ -5,6 +5,7 @@ import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import type { ReactNode } from 'react';
 
+import { useRestoreAgents } from '@/agents';
 import * as auth from '@/auth';
 import { ConfigErrorScreen } from '@/components/config-error-screen';
 import { AppConfigContext, PermissionsContext } from '@/context';
@@ -101,6 +102,7 @@ function RouteComponent(): ReactNode {
   return (
     <AppConfigContext value={agents}>
       <PermissionsContext value={permissions}>
+        <AuthoredAgents />
         <Header />
         <div className="flex min-h-0 flex-1 flex-row">
           <Sidebar />
@@ -109,4 +111,15 @@ function RouteComponent(): ReactNode {
       </PermissionsContext>
     </AppConfigContext>
   );
+}
+
+/**
+ * A component that puts back the user's own agents after a backend restart.
+ *
+ * It renders nothing. The hook reads the agents and permissions from context,
+ * so it has to run below their providers.
+ */
+function AuthoredAgents(): ReactNode {
+  useRestoreAgents();
+  return null;
 }
