@@ -69,6 +69,25 @@ Images are saved in the chat history in the database, and are sent to the model 
 message. Keep them small. `ChatAgent` does not show or save a generated image over 10 MB, which you can
 change with `max_image_bytes`. That limit does not cover images from tools.
 
+### Tools that run at the model provider
+
+Web search and image generation are not function tools. They run on the model provider's servers,
+so Ravnar does not list them and a run has no tool call for them. `ChatAgent` fills both gaps:
+
+- It adds `web_search` and `image_generation` to the tool list of an agent that has the
+  `pydantic_ai.capabilities.WebSearch` or `ImageGeneration` capability. The tools panel shows them
+  with a switch that is on and cannot be changed.
+- After an answer, it reads the pages the provider cited and sends them as an activity of type
+  `application/json+sources`. The chat shows it under the answer as "Searched the web" with the
+  list of pages. Only `http` and `https` addresses are kept, at most 20.
+
+On later messages in the same chat, the agent is told which of its answers used a search. Without
+that, a model sees an answer with no tool call behind it and can tell the user it made the answer
+up.
+
+The sources come from OpenRouter's `url_citation` annotations. Another provider needs its own
+reader in `get_sources` (`_chat_agent.py`).
+
 ### Adding a visualization type
 
 To add a new visualization type, emit an `ActivitySnapshotEvent` with your own content type from
