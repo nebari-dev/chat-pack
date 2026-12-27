@@ -132,7 +132,7 @@ export type BrandingConfig = {
   logoUrlDark?: string;
 
   /**
-   * URL of a custom favicon. Falls back to the built-in Nebari favicon.
+   * URL of a custom favicon. Falls back to the built-in Nebari Chat favicon.
    */
   faviconUrl?: string;
 

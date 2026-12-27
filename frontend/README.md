@@ -64,7 +64,7 @@ Nebari defaults when nothing is set. Supported fields:
 | `title` | Browser tab title. Empty keeps the default (`Nebari Chat`). |
 | `logoUrl` | App header logo. Empty uses the built-in Nebari logo. |
 | `logoUrlDark` | Dark-mode logo. Empty falls back to `logoUrl`, then the built-in dark logo. |
-| `faviconUrl` | Favicon. Empty uses the built-in Nebari favicon. |
+| `faviconUrl` | Favicon. Empty uses the built-in Nebari Chat favicon. |
 | `theme.light` / `theme.dark` | CSS variable overrides per color scheme (see below). |
 
 Theme tokens are the camelCase Nebari semantic variables (see `THEME_TOKENS` in
