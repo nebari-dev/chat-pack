@@ -27,9 +27,17 @@ metadata:
 ) }}
 ---
 {{ if .Values.frontend.enabled }}
+{{- /* An empty landingPage.icon uses files/icon.svg, embedded as a data URI so
+   the tile needs no extra hosting. */}}
+{{- $spec := deepCopy .Values.frontend.nebariapp }}
+{{- with $spec.landingPage }}
+{{- if not .icon }}
+{{- $_ := set . "icon" (printf "data:image/svg+xml;base64,%s" ($.Files.Get "files/icon.svg" | b64enc)) }}
+{{- end }}
+{{- end }}
 {{- include "nebari-chat.nebariApp" (dict
     "top"       .
     "component" "frontend"
-    "spec"      .Values.frontend.nebariapp
+    "spec"      $spec
 ) }}
 {{- end }}

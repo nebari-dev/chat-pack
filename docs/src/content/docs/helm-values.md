@@ -116,6 +116,7 @@ an HTTPRoute, a certificate, Keycloak clients, and — for the frontend — a la
 | `frontend.nebariapp.landingPage.displayName` | `Chat` | Tile title. |
 | `frontend.nebariapp.landingPage.description` | `Chat with AI models` | Tile subtitle. |
 | `frontend.nebariapp.landingPage.category` | `AI` | Tile grouping. |
+| `frontend.nebariapp.landingPage.icon` | `""` | Tile icon: an http(s) URL or a `data:` URI. Empty uses the built-in Nebari Chat icon. |
 | `frontend.nebariapp.landingPage.priority` | `1` | Sort order — lower is higher. |
 | `frontend.nebariapp.landingPage.healthCheck.enabled` | `true` | Health-check the tile. |
 | `frontend.nebariapp.landingPage.healthCheck.path` | `/health` | Path probed for the tile's status. The container's own probes use `/healthz`. |
