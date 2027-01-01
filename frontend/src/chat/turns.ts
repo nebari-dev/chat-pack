@@ -65,9 +65,7 @@ export type ToolImage = {
  * One piece of an answer.
  */
 export type AnswerItem =
-  | agui.AssistantMessage
-  | agui.ActivityMessage
-  | ToolImage;
+  agui.AssistantMessage | agui.ActivityMessage | ToolImage;
 
 /**
  * A user message and everything the agent did to answer it.
