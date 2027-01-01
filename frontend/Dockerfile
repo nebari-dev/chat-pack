@@ -1,5 +1,7 @@
 # ─── Stage 1: build ──────────────────────────────────────────────────────────
-FROM node:22-alpine AS builder
+# The output is static files, so build on the runner's own architecture for every
+# target platform. The Vite build hangs under emulated arm64.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 
 WORKDIR /app
 
