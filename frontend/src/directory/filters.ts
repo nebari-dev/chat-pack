@@ -9,12 +9,7 @@ import type * as api from '@/api';
  * The ids of the agent filters.
  */
 export type FilterId =
-  | 'all'
-  | 'pinned'
-  | 'data'
-  | 'general'
-  | 'tools'
-  | 'no-tools';
+  'all' | 'pinned' | 'data' | 'general' | 'tools' | 'no-tools';
 
 /**
  * A filter on the agents page.
